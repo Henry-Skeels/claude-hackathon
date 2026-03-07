@@ -283,32 +283,7 @@
   .dsec ul { padding-left: 14px; }
   .dsec li { margin-bottom: 3px; }
 
-  .salary-range { font-weight: 600; color: #1a7f37; }
-
-  .fits-you {
-    background: #f0f9ff;
-    border-left: 3px solid var(--primary);
-    padding: 8px 10px;
-    border-radius: 4px;
-    font-style: italic;
-    color: var(--text);
-  }
-
   .mini-spinner { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); padding: 4px 0; }
-
-  /* ── Resize handles ── */
-  .resize-handle {
-    width: 5px;
-    flex-shrink: 0;
-    cursor: col-resize;
-    background: transparent;
-    transition: background 0.15s;
-    z-index: 5;
-    position: relative;
-  }
-  .resize-handle:hover, .resize-handle.dragging { background: var(--primary); opacity: 0.35; }
-  .resize-handle-left { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
-  .detail-panel { position: relative; }
 
   /* D3 nodes */
   .link { fill: none; stroke: #c8d3e0; stroke-width: 1.5; }
@@ -807,9 +782,6 @@
     </div>
   </div>
 
-  <!-- Sidebar resize handle -->
-  <div class="resize-handle" id="sidebar-handle" title="Drag to resize"></div>
-
   <!-- Tree -->
   <div class="tree-area">
     <div id="tree-container">
@@ -837,7 +809,6 @@
 
   <!-- Detail panel -->
   <div class="detail-panel" id="detail-panel">
-    <div class="resize-handle resize-handle-left" id="detail-handle" title="Drag to resize"></div>
     <div class="detail-header">
       <div>
         <h2 id="detail-title"></h2>
@@ -1192,8 +1163,8 @@ User background:
 
   prompt += `
 
-Return ONLY a JSON object with these exact fields:
-{"description":"2-3 sentences about this role","salary_range":"typical salary range e.g. £28k–£55k entry–senior / $35k–$70k — give realistic figures for UK and US markets","how_this_fits_you":"2-3 sentences explaining specifically why this role suits THIS user, directly referencing their stated interests, priorities, or skills — be concrete, not generic","responsibilities":["task 1","task 2","task 3","task 4"],"skills":["skill 1","skill 2","skill 3","skill 4"],"progression":"1-2 sentences on typical career progression","employers":["employer 1","employer 2","employer 3"]}
+Return ONLY a JSON object:
+{"description":"2-3 sentences about this role","responsibilities":["task 1","task 2","task 3","task 4"],"skills":["skill 1","skill 2","skill 3","skill 4"],"progression":"1-2 sentences on typical career progression","employers":["employer 1","employer 2","employer 3"]}
 
 Return ONLY the JSON, nothing else.`;
   return prompt;
@@ -1317,11 +1288,10 @@ function renderTree(data) {
   const H = document.getElementById('tree-container').clientHeight;
 
   const hier = d3.hierarchy(toHierarchy(data.nodes, data.edges));
-  // Top-down layout: x = horizontal spread, y = vertical depth
-  const tW = Math.max(W - 40, hier.leaves().length * 120);
-  const tH = Math.max(H - 80, hier.height * 120);
+  const tH = Math.max(H - 40, hier.descendants().length * 36);
+  const tW = Math.max(W - 120, 700);
 
-  d3.tree().size([tW, tH])(hier);
+  d3.tree().size([tH, tW - 180])(hier);
 
   const g = svg.append('g');
 
@@ -1329,21 +1299,21 @@ function renderTree(data) {
   const zoom = d3.zoom().scaleExtent([0.25, 2.5])
     .on('zoom', e => g.attr('transform', e.transform));
   svg.call(zoom);
-  svg.call(zoom.transform, d3.zoomIdentity.translate((W - tW) / 2, 30));
+  svg.call(zoom.transform, d3.zoomIdentity.translate(50, (H - tH) / 2));
 
-  // Links (vertical: x = horizontal, y = vertical)
+  // Links
   g.selectAll('.link')
     .data(hier.links())
     .join('path')
     .attr('class', 'link')
-    .attr('d', d3.linkVertical().x(d => d.x).y(d => d.y));
+    .attr('d', d3.linkHorizontal().x(d => d.y).y(d => d.x));
 
   // Nodes
   const node = g.selectAll('.node')
     .data(hier.descendants())
     .join('g')
     .attr('class', 'node')
-    .attr('transform', d => `translate(${d.x},${d.y})`)
+    .attr('transform', d => `translate(${d.y},${d.x})`)
     .on('click', (_, d) => selectNode(d.data));
 
   node.append('circle')
@@ -1351,19 +1321,18 @@ function renderTree(data) {
     .attr('fill', d => COLORS[d.data.type] ?? '#999')
     .attr('stroke', d => d3.color(COLORS[d.data.type] ?? '#999').darker(0.6));
 
-  // Labels below nodes, centred
+  // Label background (white halo for readability)
   node.append('text')
-    .attr('text-anchor', 'middle')
-    .attr('dy', d => (RADII[d.data.type] ?? 10) + 14)
+    .attr('dy', '0.32em')
+    .attr('x', d => (RADII[d.data.type] ?? 10) + 7)
     .text(d => d.data.label)
     .attr('stroke', 'white')
     .attr('stroke-width', 3)
-    .attr('fill', 'white')
-    .attr('paint-order', 'stroke');
+    .attr('fill', 'white');
 
   node.append('text')
-    .attr('text-anchor', 'middle')
-    .attr('dy', d => (RADII[d.data.type] ?? 10) + 14)
+    .attr('dy', '0.32em')
+    .attr('x', d => (RADII[d.data.type] ?? 10) + 7)
     .text(d => d.data.label)
     .attr('fill', '#24292f');
 }
@@ -1469,8 +1438,6 @@ function renderDetail(container, d) {
 
   container.innerHTML = [
     d.description                ? sec('About',              `<p>${d.description}</p>`) : '',
-    d.salary_range               ? sec('Salary Range',       `<p class="salary-range">💰 ${d.salary_range}</p>`) : '',
-    d.how_this_fits_you          ? sec('How this fits you',  `<p class="fits-you">${d.how_this_fits_you}</p>`) : '',
     d.responsibilities?.length   ? sec('Responsibilities',    li(d.responsibilities))    : '',
     d.skills?.length             ? sec('Key Skills',          li(d.skills))              : '',
     d.progression                ? sec('Career Progression',  `<p>${d.progression}</p>`) : '',
@@ -1707,35 +1674,11 @@ function setS(text) { document.getElementById('s-status').textContent = text; }
 function showErr(id, msg) { const e = document.getElementById(id); e.textContent = msg; e.classList.add('show'); }
 function hideErr(id) { document.getElementById(id).classList.remove('show'); }
 
-// ─── Resizable panels ─────────────────────────────────────────────────────────
-function makeResizable(handle, target, direction) {
-  handle.addEventListener('mousedown', e => {
-    e.preventDefault();
-    handle.classList.add('dragging');
-    const startX = e.clientX;
-    const startW = target.offsetWidth;
-    const onMove = e => {
-      const delta = direction === 'right' ? e.clientX - startX : startX - e.clientX;
-      target.style.width = Math.max(220, Math.min(640, startW + delta)) + 'px';
-    };
-    const onUp = () => {
-      handle.classList.remove('dragging');
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-    };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
-  });
-}
-
 // ─── Init ─────────────────────────────────────────────────────────────────────
 initPresets();
 initChips();
 addUrlRow();
 updateStatus();
-
-makeResizable(document.getElementById('sidebar-handle'), document.querySelector('.sidebar'), 'right');
-makeResizable(document.getElementById('detail-handle'), document.getElementById('detail-panel'), 'left');
 
 // Auto-open settings on first load so user picks a provider
 window.addEventListener('load', () => setTimeout(openSettings, 250));
