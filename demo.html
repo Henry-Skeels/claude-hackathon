@@ -172,6 +172,10 @@
   .preset-btn .pname { font-size: 12px; font-weight: 500; display: block; }
   .preset-btn .pdesc { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
 
+  .preset-grid-inner { display: flex; flex-direction: column; gap: 4px; }
+  #preset-grid .collapse-header { padding: 7px 0; letter-spacing: 0.3px; }
+  #preset-grid .collapse-section:last-child { border-bottom: none; }
+
   /* ── Tree area ── */
   .tree-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
 
@@ -1023,72 +1027,149 @@ const EXTRA_CHIP_GROUPS = {
 };
 
 // ─── Presets ─────────────────────────────────────────────────────────────────
-const PRESETS = [
+const PRESET_GROUPS = [
   {
-    name: 'Computer Science',
-    desc: 'AI, software & startups',
-    stage: '1st Year',
-    p: { degree: 'Computer Science', skills: 'Python, JavaScript, algorithms, data structures', interests: 'artificial intelligence, open source, startups', priorities: 'innovation, remote work, high salary' }
+    id: 'pg-gcse', group: 'GCSE',
+    presets: [
+      { name: 'Science Focus', desc: 'Maths, physics & biology', stage: 'GCSE',
+        p: { degree: 'GCSE Sciences', skills: 'problem solving, numeracy, lab work', interests: 'science, technology, environment', priorities: 'good grades, university options' } },
+      { name: 'Creative Arts', desc: 'Art, design & media', stage: 'GCSE',
+        p: { degree: 'GCSE Art & Design', skills: 'drawing, digital tools, creativity', interests: 'art, design, media, film', priorities: 'creativity, self-expression' } },
+      { name: 'Humanities', desc: 'History, English & social studies', stage: 'GCSE',
+        p: { degree: 'GCSE Humanities', skills: 'essay writing, critical thinking, research', interests: 'history, literature, society, culture', priorities: 'meaningful work, communication skills' } },
+      { name: 'Business & Computing', desc: 'Tech & enterprise', stage: 'GCSE',
+        p: { degree: 'GCSE Business & Computing', skills: 'computing, spreadsheets, teamwork', interests: 'entrepreneurship, technology, startups', priorities: 'career prospects, earning potential' } },
+    ]
   },
   {
-    name: 'Mech Eng',
-    desc: 'Robotics & sustainability',
-    stage: '1st Year',
-    p: { degree: 'Mechanical Engineering', skills: 'CAD, thermodynamics, MATLAB, FEA', interests: 'robotics, sustainability, manufacturing', priorities: 'career progression, work-life balance' }
+    id: 'pg-alevel', group: 'A-Level',
+    presets: [
+      { name: 'STEM Track', desc: 'Maths, physics & chemistry', stage: 'A-Level',
+        p: { degree: 'A-Level Maths, Physics, Chemistry', skills: 'analytical thinking, problem solving, lab work', interests: 'engineering, science, technology', priorities: 'university entry, technical depth' } },
+      { name: 'Social Sciences', desc: 'Psychology, sociology & economics', stage: 'A-Level',
+        p: { degree: 'A-Level Psychology, Sociology, Economics', skills: 'research, statistics, critical analysis', interests: 'human behaviour, society, economics', priorities: 'understanding people, social impact' } },
+      { name: 'Arts & Humanities', desc: 'English, history & languages', stage: 'A-Level',
+        p: { degree: 'A-Level English, History, Languages', skills: 'essay writing, analysis, communication', interests: 'literature, history, languages, culture', priorities: 'creativity, academic achievement' } },
+      { name: 'Business & Economics', desc: 'Economics, business & maths', stage: 'A-Level',
+        p: { degree: 'A-Level Economics, Business, Maths', skills: 'financial literacy, data analysis, presentation', interests: 'business, finance, global markets', priorities: 'career prospects, earning potential' } },
+    ]
   },
   {
-    name: 'Electrical Eng',
-    desc: 'Electronics & power systems',
-    stage: '1st Year',
-    p: { degree: 'Electrical Engineering', skills: 'circuit design, FPGA, embedded systems, signal processing', interests: 'electronics, power systems, IoT', priorities: 'job security, technical depth' }
+    id: 'pg-undergrad', group: 'Undergrad',
+    stages: ['1st Year', '2nd Year', '3rd Year'],
+    presets: [
+      { name: 'Computer Science', desc: 'AI, software & startups',
+        p: { degree: 'Computer Science', skills: 'Python, JavaScript, algorithms, data structures', interests: 'artificial intelligence, open source, startups', priorities: 'innovation, remote work, high salary' } },
+      { name: 'Mech Eng', desc: 'Robotics & sustainability',
+        p: { degree: 'Mechanical Engineering', skills: 'CAD, thermodynamics, MATLAB, FEA', interests: 'robotics, sustainability, manufacturing', priorities: 'career progression, work-life balance' } },
+      { name: 'Electrical Eng', desc: 'Electronics & power systems',
+        p: { degree: 'Electrical Engineering', skills: 'circuit design, FPGA, embedded systems, signal processing', interests: 'electronics, power systems, IoT', priorities: 'job security, technical depth' } },
+      { name: 'Aerospace Eng', desc: 'Space, aviation & defence',
+        p: { degree: 'Aerospace Engineering', skills: 'MATLAB, CFD, structures, propulsion', interests: 'space, aviation, defence', priorities: 'impactful work, high salary' } },
+      { name: 'Medicine', desc: 'Clinical & research pathways',
+        p: { degree: 'Medicine (MBChB)', skills: 'biology, chemistry, communication, empathy', interests: 'healthcare, research, patient care', priorities: 'meaningful work, helping others' } },
+      { name: 'Law', desc: 'Legal practice & advocacy',
+        p: { degree: 'Law (LLB)', skills: 'legal research, argumentation, writing, critical thinking', interests: 'justice, policy, advocacy, corporate law', priorities: 'prestige, career progression, intellectual challenge' } },
+      { name: 'Business / Commerce', desc: 'Finance & global markets',
+        p: { degree: 'Business Administration', skills: 'Excel, financial modelling, leadership, presentation', interests: 'entrepreneurship, finance, global markets', priorities: 'career progression, salary, travel' } },
+      { name: 'Psychology', desc: 'Mental health & behaviour',
+        p: { degree: 'Psychology', skills: 'research methods, statistics, SPSS, communication', interests: 'mental health, behaviour, social impact', priorities: 'meaningful work, work-life balance' } },
+      { name: 'Economics', desc: 'Policy, finance & research',
+        p: { degree: 'Economics', skills: 'econometrics, R, data analysis, modelling', interests: 'financial markets, public policy, research', priorities: 'high salary, intellectual challenge' } },
+      { name: 'Architecture', desc: 'Design, sustainability & urban',
+        p: { degree: 'Architecture (MArch)', skills: 'AutoCAD, Revit, design thinking, sketching', interests: 'urban design, sustainability, heritage', priorities: 'creative work, social impact' } },
+    ]
   },
   {
-    name: 'Aerospace Eng',
-    desc: 'Space, aviation & defence',
-    stage: '1st Year',
-    p: { degree: 'Aerospace Engineering', skills: 'MATLAB, CFD, structures, propulsion', interests: 'space, aviation, defence', priorities: 'impactful work, high salary' }
+    id: 'pg-postgrad', group: 'Postgrad',
+    presets: [
+      { name: 'MSc Data Science', desc: 'Machine learning & analytics', stage: 'Postgrad',
+        p: { degree: 'MSc Data Science', skills: 'Python, machine learning, SQL, statistics', interests: 'AI, big data, business intelligence', priorities: 'high salary, tech industry, remote work' } },
+      { name: 'MBA', desc: 'Leadership & strategy', stage: 'Postgrad',
+        p: { degree: 'MBA', skills: 'strategy, leadership, finance, operations', interests: 'entrepreneurship, consulting, general management', priorities: 'career pivot, salary increase, leadership roles' } },
+      { name: 'MSc Engineering', desc: 'Advanced technical specialisation', stage: 'Postgrad',
+        p: { degree: 'MSc Engineering', skills: 'research, simulation, advanced CAD, project management', interests: 'R&D, innovation, sustainability', priorities: 'technical depth, research, industry impact' } },
+      { name: 'MA / MSc Humanities', desc: 'Research & public sector', stage: 'Postgrad',
+        p: { degree: 'MA Humanities', skills: 'research, writing, critical analysis, communication', interests: 'policy, education, culture, publishing', priorities: 'academic career, social impact, creative work' } },
+    ]
   },
   {
-    name: 'Business / Commerce',
-    desc: 'Finance & global markets',
-    stage: '1st Year',
-    p: { degree: 'Business Administration', skills: 'Excel, financial modelling, leadership, presentation', interests: 'entrepreneurship, finance, global markets', priorities: 'career progression, salary, travel' }
+    id: 'pg-phd', group: 'PhD',
+    presets: [
+      { name: 'STEM PhD', desc: 'Lab research & innovation', stage: 'PhD',
+        p: { degree: 'PhD STEM', skills: 'experimental design, data analysis, publication, grant writing', interests: 'cutting-edge research, deep specialisation, academia', priorities: 'academic career, research impact, intellectual challenge' } },
+      { name: 'Social Science PhD', desc: 'Policy, behaviour & society', stage: 'PhD',
+        p: { degree: 'PhD Social Sciences', skills: 'qualitative/quantitative research, interviewing, SPSS, writing', interests: 'policy, social change, human behaviour', priorities: 'academic impact, public good, research freedom' } },
+      { name: 'Computer Science PhD', desc: 'AI research & systems', stage: 'PhD',
+        p: { degree: 'PhD Computer Science', skills: 'machine learning, systems programming, research, publication', interests: 'AI safety, distributed systems, programming languages', priorities: 'research, industry collaboration, innovation' } },
+    ]
   },
   {
-    name: 'Psychology',
-    desc: 'Mental health & behaviour',
-    stage: '1st Year',
-    p: { degree: 'Psychology', skills: 'research methods, statistics, SPSS, communication', interests: 'mental health, behaviour, social impact', priorities: 'meaningful work, work-life balance' }
+    id: 'pg-work', group: 'Work',
+    presets: [
+      { name: 'Early Career', desc: '2–5 years experience', stage: 'Working',
+        p: { degree: 'Bachelors degree', skills: 'communication, problem solving, basic technical skills', interests: 'career growth, skill building, networking', priorities: 'progression, learning, salary increase' } },
+      { name: 'Mid Career Pivot', desc: 'Switching field or sector', stage: 'Working',
+        p: { degree: 'Various experience', skills: 'project management, leadership, transferable skills', interests: 'new challenges, different industry, entrepreneurship', priorities: 'fulfilment, work-life balance, new opportunities' } },
+      { name: 'Tech Professional', desc: 'Software & engineering roles', stage: 'Working',
+        p: { degree: 'Computer Science or Engineering', skills: 'software development, cloud, system design, leadership', interests: 'tech startups, product, open source', priorities: 'technical growth, remote work, high salary' } },
+      { name: 'Senior / Executive', desc: 'Leadership & strategy', stage: 'Working',
+        p: { degree: 'Masters or extensive experience', skills: 'executive leadership, strategy, P&L, stakeholder management', interests: 'board roles, consulting, mentoring, social impact', priorities: 'legacy, influence, flexible working' } },
+    ]
   },
 ];
 
 function initPresets() {
-  const grid = document.getElementById('preset-grid');
-  PRESETS.forEach(preset => {
-    const btn = document.createElement('button');
-    btn.className = 'preset-btn';
-    btn.innerHTML = `<span class="pname">${preset.name}</span><span class="pdesc">${preset.desc}</span>`;
-    btn.onclick = () => {
-      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById('degree').value = preset.p.degree;
-      // Clear all chips
-      document.querySelectorAll('.chip.selected').forEach(c => c.classList.remove('selected'));
-      // Clear all tags
-      ['skills','interests','priorities'].forEach(ns => {
-        document.getElementById(`tags-${ns}`)?.querySelectorAll('.tag').forEach(t => t.remove());
-      });
-      applyChipsAndTags('skills', preset.p.skills);
-      applyChipsAndTags('interests', preset.p.interests);
-      applyChipsAndTags('priorities', preset.p.priorities);
-      // Set stage chip
-      if (preset.stage) {
-        document.querySelectorAll('#chips-stage .chip').forEach(c => {
-          c.classList.toggle('selected', c.dataset.value === preset.stage);
+  const container = document.getElementById('preset-grid');
+  container.innerHTML = '';
+
+  PRESET_GROUPS.forEach(group => {
+    const section = document.createElement('div');
+    section.className = 'collapse-section';
+    section.id = group.id;
+
+    const header = document.createElement('div');
+    header.className = 'collapse-header';
+    header.onclick = () => toggleSection(group.id);
+    header.innerHTML = `${group.group} <span class="collapse-arrow">›</span>`;
+
+    const body = document.createElement('div');
+    body.className = 'collapse-body';
+
+    const grid = document.createElement('div');
+    grid.className = 'preset-grid-inner';
+
+    group.presets.forEach(preset => {
+      const btn = document.createElement('button');
+      btn.className = 'preset-btn';
+      btn.innerHTML = `<span class="pname">${preset.name}</span><span class="pdesc">${preset.desc}</span>`;
+      btn.onclick = () => {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('degree').value = preset.p.degree;
+        document.querySelectorAll('.chip.selected').forEach(c => c.classList.remove('selected'));
+        ['skills','interests','priorities'].forEach(ns => {
+          document.getElementById(`tags-${ns}`)?.querySelectorAll('.tag').forEach(t => t.remove());
         });
-      }
-    };
-    grid.appendChild(btn);
+        applyChipsAndTags('skills', preset.p.skills);
+        applyChipsAndTags('interests', preset.p.interests);
+        applyChipsAndTags('priorities', preset.p.priorities);
+        const stage = group.stages
+          ? group.stages[Math.floor(Math.random() * group.stages.length)]
+          : preset.stage;
+        if (stage) {
+          document.querySelectorAll('#chips-stage .chip').forEach(c => {
+            c.classList.toggle('selected', c.dataset.value === stage);
+          });
+        }
+      };
+      grid.appendChild(btn);
+    });
+
+    body.appendChild(grid);
+    section.appendChild(header);
+    section.appendChild(body);
+    container.appendChild(section);
   });
 }
 
