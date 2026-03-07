@@ -55,4 +55,4 @@ async def chat(
     """Generate a conversational response about career paths."""
     system = _build_system_prompt(profile, current_node_id)
     user_prompt = _build_messages(message, history)
-    return await send_message(system, user_prompt)
+    return await send_message(system, user_prompt, max_tokens=512)

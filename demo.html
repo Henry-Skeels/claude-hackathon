@@ -1087,22 +1087,29 @@ async function callOllama(messages) {
 
 async function callClaude(messages) {
   if (!cfg.claude.key) throw new Error('Claude API key not set. Open Settings to add it.');
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': cfg.claude.key,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify({ model: cfg.claude.model, max_tokens: 4096, messages }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error?.message ?? `Claude API error ${res.status}`);
+  const MAX_RETRIES = 3;
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': cfg.claude.key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({ model: cfg.claude.model, max_tokens: 2048, messages }),
+    });
+    if (res.status === 529 && attempt < MAX_RETRIES - 1) {
+      await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
+      continue;
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error?.message ?? `Claude API error ${res.status}`);
+    }
+    const data = await res.json();
+    return data.content?.[0]?.text ?? '';
   }
-  const data = await res.json();
-  return data.content?.[0]?.text ?? '';
 }
 
 // ─── JSON extraction ──────────────────────────────────────────────────────────
