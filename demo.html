@@ -390,53 +390,38 @@
 
   .error-msg.show { display: block; }
 
-  /* ── Chat ── */
-  .chat-fab {
-    position: fixed; bottom: 18px; right: 18px;
-    width: 46px; height: 46px;
-    border-radius: 50%;
-    background: var(--primary);
-    color: white;
-    border: none;
-    font-size: 18px;
-    cursor: pointer;
-    box-shadow: 0 4px 14px rgba(9,105,218,0.4);
-    z-index: 100;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.15s, transform 0.15s;
-  }
-
-  .chat-fab.show { display: flex; }
-  .chat-fab:hover { background: var(--primary-hover); transform: scale(1.07); }
-
-  .chat-panel {
-    position: fixed; bottom: 74px; right: 18px;
-    width: 340px; height: 460px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    box-shadow: var(--shadow);
-    display: none;
-    flex-direction: column;
-    z-index: 99;
-    overflow: hidden;
-  }
-
-  .chat-panel.show { display: flex; }
-
-  .chat-header {
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--border);
+  /* ── Sidebar tabs ── */
+  .sidebar-tabs {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: var(--bg);
+    border-bottom: 1px solid var(--border);
     flex-shrink: 0;
   }
+  .sidebar-tab {
+    flex: 1;
+    padding: 10px 0;
+    font-size: 12px;
+    font-weight: 500;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-family: inherit;
+    transition: color 0.15s, border-color 0.15s;
+    margin-bottom: -1px;
+  }
+  .sidebar-tab:hover { color: var(--text); }
+  .sidebar-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
 
-  .chat-header h3 { font-size: 13px; font-weight: 600; }
+  .sidebar-pane { display: flex; flex-direction: column; overflow-y: auto; flex: 1; }
+
+  /* ── Chat pane (inside sidebar) ── */
+  .sidebar-chat-pane {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    overflow: hidden;
+  }
 
   .chat-messages {
     flex: 1;
@@ -732,8 +717,13 @@
 
   <!-- Sidebar -->
   <div class="sidebar">
+    <div class="sidebar-tabs">
+      <button class="sidebar-tab active" id="stab-profile" onclick="switchSidebarTab('profile')">✎ Profile</button>
+      <button class="sidebar-tab" id="stab-chat" onclick="switchSidebarTab('chat')">💬 Clarence</button>
+    </div>
+
+    <div id="spane-profile" class="sidebar-pane">
     <div class="section">
-      <div class="section-title">Profile</div>
 
       <div class="collapse-section open" id="cs-stage">
         <div class="collapse-header" onclick="toggleSection('cs-stage')">Stage in Life <span class="collapse-arrow">›</span></div>
@@ -842,6 +832,17 @@
         <div class="preset-grid" id="preset-grid"></div>
       </div>
     </div>
+    </div><!-- /spane-profile -->
+
+    <div id="spane-chat" class="sidebar-chat-pane" style="display:none">
+      <div class="chat-messages" id="chat-messages">
+        <div class="msg assistant">Hi! Generate your career tree first, then ask me anything.</div>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="chat-input" placeholder="Ask Clarence anything…" onkeydown="if(event.key==='Enter')sendChat()" />
+        <button class="chat-send-btn" id="chat-send" onclick="sendChat()">Send</button>
+      </div>
+    </div>
   </div>
 
   <!-- Sidebar resize handle -->
@@ -895,26 +896,6 @@
 <div class="statusbar">
   <div>Provider: <span id="s-provider">Not configured</span></div>
   <div>Status: <span id="s-status">Idle</span></div>
-</div>
-
-<!-- Chat FAB -->
-<button class="chat-fab" id="chat-fab" onclick="toggleChat()" title="Career Assistant">💬</button>
-
-<!-- Chat panel -->
-<div class="chat-panel" id="chat-panel">
-  <div class="chat-header">
-    <h3>💬 Career Assistant</h3>
-    <button class="btn btn-ghost" onclick="toggleChat()" style="padding:3px 7px;font-size:11px">✕</button>
-  </div>
-  <div class="chat-messages" id="chat-messages">
-    <div class="msg assistant">
-      Hi! Generate a career tree first, then ask me anything about the paths you're exploring.
-    </div>
-  </div>
-  <div class="chat-input-row">
-    <input type="text" id="chat-input" placeholder="Ask about a career path…" onkeydown="if(event.key==='Enter')sendChat()" />
-    <button class="chat-send-btn" id="chat-send" onclick="sendChat()">Send</button>
-  </div>
 </div>
 
 <!-- Settings modal -->
@@ -973,7 +954,6 @@ let selectedNode = null;
 let expandedNodes = new Set();
 const nodeDetailCache = {};
 let chatHistory = [];
-let chatOpen = false;
 let activeTab = 'ollama';
 let cvText = '';
 let cvFilename = '';
@@ -1507,7 +1487,8 @@ async function generateTree() {
     updateLegend(profile.stage);
     document.getElementById('empty-state').style.display = 'none';
     document.getElementById('legend').classList.add('show');
-    document.getElementById('chat-fab').classList.add('show');
+    switchSidebarTab('chat');
+    clarenceIntro(profile);
     setS(`Ready — ${data.nodes.length} nodes, ${data.edges.length} edges`);
 
   } catch (err) {
@@ -1740,9 +1721,22 @@ function closeDetail() {
 }
 
 // ─── Chat ─────────────────────────────────────────────────────────────────────
-function toggleChat() {
-  chatOpen = !chatOpen;
-  document.getElementById('chat-panel').classList.toggle('show', chatOpen);
+function switchSidebarTab(tab) {
+  document.getElementById('stab-profile').classList.toggle('active', tab === 'profile');
+  document.getElementById('stab-chat').classList.toggle('active', tab === 'chat');
+  document.getElementById('spane-profile').style.display = tab === 'profile' ? '' : 'none';
+  document.getElementById('spane-chat').style.display = tab === 'chat' ? '' : 'none';
+}
+
+function clarenceIntro(p) {
+  const box = document.getElementById('chat-messages');
+  box.innerHTML = '';
+  chatHistory = [];
+  const interests = p.interests || p.degree || 'your career options';
+  const stage = p.stage ? ` as a ${p.stage} student` : '';
+  const intro = `Hi! I can see you're interested in ${interests}${stage} — ask me anything, I'm here to help.`;
+  appendMsg('assistant', intro);
+  chatHistory.push({ role: 'assistant', content: intro });
 }
 
 async function sendChat() {
@@ -1977,6 +1971,9 @@ function resetProfile() {
   document.getElementById('cv-zone').classList.remove('has-file');
   document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
   hideErr('gen-error');
+  document.getElementById('chat-messages').innerHTML = '<div class="msg assistant">Hi! Generate your career tree first, then ask me anything.</div>';
+  chatHistory = [];
+  switchSidebarTab('profile');
 }
 
 // ─── Resizable panels ─────────────────────────────────────────────────────────
