@@ -1020,20 +1020,30 @@ Rules:
 }
 
 function detailPrompt(node, profile) {
-  return `You are a career advisor. Provide details for this career role.
+  let prompt = `You are a career advisor. Provide details for this career role.
 
 Role: ${node.label} (${node.type})
-User background: ${profile.degree}, skills: ${profile.skills}
+User background:
+  Degree: ${profile.degree}
+  Skills: ${profile.skills || 'not specified'}
+  Interests: ${profile.interests || 'not specified'}
+  Priorities: ${profile.priorities || 'not specified'}`;
+
+  if (profile.cv) prompt += `\n\nCV excerpt:\n${profile.cv}`;
+  if (profile.urls?.length) prompt += `\n\nProjects: ${profile.urls.join(', ')}`;
+
+  prompt += `
 
 Return ONLY a JSON object:
 {"description":"2-3 sentences about this role","responsibilities":["task 1","task 2","task 3","task 4"],"skills":["skill 1","skill 2","skill 3","skill 4"],"progression":"1-2 sentences on typical career progression","employers":["employer 1","employer 2","employer 3"]}
 
 Return ONLY the JSON, nothing else.`;
+  return prompt;
 }
 
 function chatMessages(profile, node, history, userMsg) {
   const system = `You are a career advisor helping a student explore career paths.
-User profile: Degree in ${profile?.degree ?? 'unknown'}, skills: ${profile?.skills ?? 'unknown'}, interests: ${profile?.interests ?? 'unknown'}.
+User profile: Degree in ${profile?.degree ?? 'unknown'}, skills: ${profile?.skills ?? 'unknown'}, interests: ${profile?.interests ?? 'unknown'}${profile?.priorities ? ', priorities: ' + profile.priorities : ''}.${profile?.cv ? '\nCV on file.' : ''}
 ${node ? `Currently discussing: ${node.label} (${node.type}) — ${node.description}` : 'No specific role selected.'}
 Give concise, practical advice. Do not hallucinate salary numbers. Max 150 words.`;
 
@@ -1076,7 +1086,7 @@ async function generateTree() {
     }
 
     treeData = data;
-    userProfile = profile;
+    userProfile = { ...profile, cv: cvText || '', urls: getGithubUrls() };
 
     renderTree(data);
     document.getElementById('empty-state').style.display = 'none';
