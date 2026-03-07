@@ -714,8 +714,11 @@
     <div class="section">
       <div class="section-title">Profile</div>
 
-      <label>Degree / Field of Study</label>
-      <input type="text" id="degree" placeholder="e.g. Computer Science" />
+      <label>Stage in Life</label>
+      <div class="chip-group" id="chips-stage"></div>
+
+      <label>Degree / Field of Study <span style="font-weight:400;color:var(--text-muted)">(required)</span></label>
+      <input type="text" id="degree" placeholder="e.g. Computer Science, Mechanical Engineering" />
 
       <label>CV / Resume <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
       <div class="upload-zone" id="cv-zone"
@@ -731,7 +734,7 @@
       <div id="url-rows"></div>
       <button class="btn btn-ghost add-url-btn" type="button" onclick="addUrlRow()">+ Add URL</button>
 
-      <label>Skills</label>
+      <label>Skills <span style="font-weight:400;color:var(--text-muted)">(select or type your own)</span></label>
       <div class="chip-section-label">Technical</div>
       <div class="chip-group" id="chips-skills-tech"></div>
       <div class="chip-section-label">Data &amp; ML</div>
@@ -744,7 +747,7 @@
         <input class="tag-input" type="text" placeholder="Add custom skill…" onkeydown="handleTagInput(event,'skills')">
       </div>
 
-      <label>Interests</label>
+      <label>Interests <span style="font-weight:400;color:var(--text-muted)">(select or type your own)</span></label>
       <div class="chip-section-label">Science &amp; Technology</div>
       <div class="chip-group" id="chips-interests-tech"></div>
       <div class="chip-section-label">Business &amp; Society</div>
@@ -755,7 +758,7 @@
         <input class="tag-input" type="text" placeholder="Add custom interest…" onkeydown="handleTagInput(event,'interests')">
       </div>
 
-      <label>Priorities <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
+      <label>Priorities <span style="font-weight:400;color:var(--text-muted)">(what matters most to you?)</span></label>
       <div class="chip-section-label">Compensation</div>
       <div class="chip-group" id="chips-priorities-comp"></div>
       <div class="chip-section-label">Career Growth</div>
@@ -768,42 +771,22 @@
         <input class="tag-input" type="text" placeholder="Add custom priority…" onkeydown="handleTagInput(event,'priorities')">
       </div>
 
+      <label>Sectors to Avoid <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
+      <div class="chip-group" id="chips-avoid"></div>
+
+      <label>Tell us more about you <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
+      <textarea class="convo-textarea" id="convo-input" placeholder="Tell me a bit more about yourself! What sort of person are you, is there anything extra you can add to help me discover career options for you?"></textarea>
+
       <div id="gen-error" class="error-msg"></div>
 
       <button class="btn btn-primary" id="gen-btn" onclick="generateTree()">
         ▶ Generate Career Tree
       </button>
-    </div>
 
-    <div class="section">
-      <div class="section-title">Career &amp; Preferences</div>
-
-      <label>Career Stage</label>
-      <div class="chip-group" id="chips-stage"></div>
-
-      <label>Work Style</label>
-      <div class="chip-group" id="chips-workstyle"></div>
-
-      <label>Core Values <span style="font-weight:400;color:var(--text-muted)">(pick your top ones)</span></label>
-      <div class="chip-group" id="chips-values"></div>
-
-      <label>Sectors to Avoid <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
-      <div class="chip-group" id="chips-avoid"></div>
-    </div>
-
-    <div class="section">
-      <div class="section-title">Tell Us More <span style="font-weight:400;color:var(--text-muted);text-transform:none;letter-spacing:0;font-size:10px">— optional but powerful</span></div>
-      <textarea class="convo-textarea" id="convo-input" placeholder="Describe your background, ambitions, constraints, or anything else that should shape your career tree…"></textarea>
-      <button class="btn btn-ghost" style="width:100%;margin-top:8px;font-size:11px" onclick="analyseProfile(this)">✨ Analyse my profile</button>
-      <div class="convo-result" id="convo-result">
-        <div class="convo-result-title">AI Insights</div>
-        <div id="convo-result-body"></div>
+      <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+        <div class="section-title" style="margin-bottom:8px">Quick Presets</div>
+        <div class="preset-grid" id="preset-grid"></div>
       </div>
-    </div>
-
-    <div class="section">
-      <div class="section-title">Quick Presets</div>
-      <div class="preset-grid" id="preset-grid"></div>
     </div>
   </div>
 
@@ -965,7 +948,7 @@ const PRIORITY_CHIPS = {
 // Extra chips with special behaviour configs
 const EXTRA_CHIP_GROUPS = {
   'chips-stage': {
-    chips: ['Fresh grad','1–3 yrs exp','Mid-career (5+ yrs)','Career changer'],
+    chips: ['GCSE','A-Level','1st Year','2nd Year','3rd Year','Postgrad','PhD','Working'],
     singleSelect: true,
   },
   'chips-workstyle': {
@@ -984,23 +967,39 @@ const EXTRA_CHIP_GROUPS = {
 const PRESETS = [
   {
     name: 'Computer Science',
-    desc: 'AI & software focus',
-    p: { degree: 'Computer Science', skills: 'Python, JavaScript, machine learning, algorithms', interests: 'artificial intelligence, startups, open source', priorities: 'innovation, remote work, high salary' }
+    desc: 'AI, software & startups',
+    stage: '1st Year',
+    p: { degree: 'Computer Science', skills: 'Python, JavaScript, algorithms, data structures', interests: 'artificial intelligence, open source, startups', priorities: 'innovation, remote work, high salary' }
   },
   {
-    name: 'Mechanical Engineering',
+    name: 'Mech Eng',
     desc: 'Robotics & sustainability',
-    p: { degree: 'Mechanical Engineering', skills: 'CAD, MATLAB, thermodynamics, teamwork', interests: 'robotics, renewable energy, climate tech', priorities: 'technical challenge, societal impact' }
+    stage: '1st Year',
+    p: { degree: 'Mechanical Engineering', skills: 'CAD, thermodynamics, MATLAB, FEA', interests: 'robotics, sustainability, manufacturing', priorities: 'career progression, work-life balance' }
   },
   {
-    name: 'Psychology',
-    desc: 'Research & human-centred',
-    p: { degree: 'Psychology', skills: 'research methods, statistics, communication, empathy', interests: 'mental health, UX design, education', priorities: 'helping people, creativity, work-life balance' }
+    name: 'Electrical Eng',
+    desc: 'Electronics & power systems',
+    stage: '1st Year',
+    p: { degree: 'Electrical Engineering', skills: 'circuit design, FPGA, embedded systems, signal processing', interests: 'electronics, power systems, IoT', priorities: 'job security, technical depth' }
+  },
+  {
+    name: 'Aerospace Eng',
+    desc: 'Space, aviation & defence',
+    stage: '1st Year',
+    p: { degree: 'Aerospace Engineering', skills: 'MATLAB, CFD, structures, propulsion', interests: 'space, aviation, defence', priorities: 'impactful work, high salary' }
   },
   {
     name: 'Business / Commerce',
-    desc: 'Finance & strategy',
-    p: { degree: 'Business Administration', skills: 'Excel, financial modelling, presentation, leadership', interests: 'entrepreneurship, finance, global markets', priorities: 'career progression, salary, global travel' }
+    desc: 'Finance & global markets',
+    stage: '1st Year',
+    p: { degree: 'Business Administration', skills: 'Excel, financial modelling, leadership, presentation', interests: 'entrepreneurship, finance, global markets', priorities: 'career progression, salary, travel' }
+  },
+  {
+    name: 'Psychology',
+    desc: 'Mental health & behaviour',
+    stage: '1st Year',
+    p: { degree: 'Psychology', skills: 'research methods, statistics, SPSS, communication', interests: 'mental health, behaviour, social impact', priorities: 'meaningful work, work-life balance' }
   },
 ];
 
@@ -1021,6 +1020,12 @@ function initPresets() {
       applyChipsAndTags('skills', preset.p.skills);
       applyChipsAndTags('interests', preset.p.interests);
       applyChipsAndTags('priorities', preset.p.priorities);
+      // Set stage chip
+      if (preset.stage) {
+        document.querySelectorAll('#chips-stage .chip').forEach(c => {
+          c.classList.toggle('selected', c.dataset.value === preset.stage);
+        });
+      }
     };
     grid.appendChild(btn);
   });
@@ -1098,10 +1103,32 @@ async function callClaude(messages) {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error?.message ?? `Claude API error ${res.status}`);
+    const e = new Error(err.error?.message ?? `Claude API error ${res.status}`);
+    e.status = res.status;
+    throw e;
   }
   const data = await res.json();
   return data.content?.[0]?.text ?? '';
+}
+
+async function retryWithBackoff(fn, label) {
+  const delays = [2000, 4000, 8000, 16000];
+  for (let i = 0; i <= delays.length; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      const overloaded = err.status === 529 || /overload/i.test(err.message);
+      if (overloaded && i < delays.length) {
+        const secs = delays[i] / 1000;
+        setS(`Overloaded — retrying in ${secs}s…`);
+        const lt = document.getElementById('loading-text');
+        if (lt) lt.textContent = `${label} — API overloaded, retrying in ${secs}s… (attempt ${i + 1}/4)`;
+        await new Promise(r => setTimeout(r, delays[i]));
+      } else {
+        throw err;
+      }
+    }
+  }
 }
 
 // ─── JSON extraction ──────────────────────────────────────────────────────────
@@ -1130,9 +1157,7 @@ Skills: ${p.skills || 'not specified'}
 Interests: ${p.interests || 'not specified'}
 Priorities: ${p.priorities || 'not specified'}`;
 
-  if (p.stage)        prompt += `\nCareer stage: ${p.stage}`;
-  if (p.workStyle)    prompt += `\nWork style preferences: ${p.workStyle}`;
-  if (p.values)       prompt += `\nCore values: ${p.values}`;
+  if (p.stage)        prompt += `\nStage in life: ${p.stage}`;
   if (p.avoidSectors) prompt += `\nSectors to AVOID — do not include these in the tree: ${p.avoidSectors}`;
 
   if (cvText) {
@@ -1146,8 +1171,8 @@ Priorities: ${p.priorities || 'not specified'}`;
     prompt += `\n\nProjects / Portfolio links:\n${urls.join('\n')}`;
   }
 
-  if (extraContext) {
-    prompt += `\n\nAdditional profile insights:\n${extraContext}`;
+  if (p.aboutMe) {
+    prompt += `\n\nMore about this person:\n${p.aboutMe}`;
   }
 
   prompt += `
@@ -1234,9 +1259,8 @@ async function generateTree() {
     interests:    getInterests(),
     priorities:   getPriorities(),
     stage:        getCareerStage(),
-    workStyle:    getWorkStyle(),
-    values:       getCoreValues(),
     avoidSectors: getAvoidSectors(),
+    aboutMe:      document.getElementById('convo-input').value.trim(),
   };
 
   if (!profile.degree) {
@@ -1250,7 +1274,7 @@ async function generateTree() {
   document.getElementById('gen-btn').disabled = true;
 
   try {
-    const raw = await callAI([{ role: 'user', content: treePrompt(profile) }]);
+    const raw = await retryWithBackoff(() => callAI([{ role: 'user', content: treePrompt(profile) }]), 'Generating your career tree…');
     const data = extractJSON(raw);
 
     if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) {
@@ -1442,7 +1466,7 @@ async function loadNodeDetail(node, container) {
     return;
   }
   try {
-    const raw = await callAI([{ role: 'user', content: detailPrompt(node, userProfile) }]);
+    const raw = await retryWithBackoff(() => callAI([{ role: 'user', content: detailPrompt(node, userProfile) }]), 'Loading node details…');
     const d = extractJSON(raw);
     nodeDetailCache[node.id] = d;
     renderDetail(container, d);
@@ -1494,7 +1518,7 @@ async function sendChat() {
 
   try {
     const msgs = chatMessages(userProfile, selectedNode, chatHistory, msg);
-    const reply = await callAI(msgs);
+    const reply = await retryWithBackoff(() => callAI(msgs), 'Thinking…');
     typingEl.textContent = reply;
     chatHistory.push({ role: 'assistant', content: reply });
   } catch (err) {
