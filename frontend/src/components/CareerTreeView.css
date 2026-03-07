@@ -12,6 +12,10 @@
   white-space: normal;
   word-break: break-word;
   overflow-wrap: break-word;
+  /* Height grows with content; min-height set per type below */
+  height: auto;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .career-node:hover {
@@ -26,6 +30,7 @@
   font-size: 16px;
   font-weight: 700;
   border: 2px solid #0f172a;
+  min-height: 60px;
 }
 
 /* Domain — medium, coloured background */
@@ -35,6 +40,7 @@
   font-size: 14px;
   font-weight: 600;
   border: 2px solid #1d4ed8;
+  min-height: 50px;
 }
 
 /* Role — standard size */
@@ -44,6 +50,7 @@
   font-size: 13px;
   font-weight: 500;
   border: 2px solid #94a3b8;
+  min-height: 44px;
 }
 
 /* Specialisation — smaller, lighter */
@@ -53,4 +60,11 @@
   font-size: 12px;
   font-weight: 400;
   border: 1px solid #cbd5e1;
+  min-height: 40px;
+}
+
+/* Hide handle dots — connections still work, just no visible circle */
+.career-handle {
+  opacity: 0;
+  pointer-events: none;
 }
