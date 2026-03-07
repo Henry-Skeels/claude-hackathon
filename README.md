@@ -1,4 +1,4 @@
-# Career Path Explorer
+# Pathfinder - Career Path Explorer
 
 An AI-powered interactive tool that generates a branching career tree from your profile and lets you explore it with a conversational AI assistant.
 
