@@ -23,13 +23,16 @@ import Dagre from "@dagrejs/dagre";
 import type { CareerTree, NodeType } from "../types";
 import "./CareerTreeView.css";
 
-/* ── Node dimensions per type ─────────────────────────────────────────────── */
+/* ── Node config per type ─────────────────────────────────────────────────── */
 
-const NODE_DIMENSIONS: Record<NodeType, { width: number; height: number }> = {
-  root: { width: 220, height: 60 },
-  domain: { width: 190, height: 50 },
-  role: { width: 170, height: 44 },
-  specialisation: { width: 160, height: 40 },
+const NODE_CONFIG: Record<
+  NodeType,
+  { width: number; height: number; bg: string; color: string; border: string; fontSize: number; fontWeight: number }
+> = {
+  root: { width: 220, height: 60, bg: "#1e293b", color: "#f8fafc", border: "2px solid #0f172a", fontSize: 16, fontWeight: 700 },
+  domain: { width: 190, height: 50, bg: "#2563eb", color: "#ffffff", border: "2px solid #1d4ed8", fontSize: 14, fontWeight: 600 },
+  role: { width: 170, height: 44, bg: "#ffffff", color: "#1e293b", border: "2px solid #94a3b8", fontSize: 13, fontWeight: 500 },
+  specialisation: { width: 160, height: 40, bg: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", fontSize: 12, fontWeight: 400 },
 };
 
 const FONT_SIZE: Record<NodeType, number> = {
@@ -76,7 +79,7 @@ function layoutTree(tree: CareerTree): { nodes: Node[]; edges: Edge[] } {
 
   Dagre.layout(g);
 
-  // Build React Flow nodes with dagre-computed positions
+  // Build React Flow nodes with dagre-computed positions and inline styles
   const nodes: Node[] = tree.nodes.map((n) => {
     const pos = g.node(n.id);
     const dim = NODE_DIMENSIONS[n.type] ?? NODE_DIMENSIONS.role;
