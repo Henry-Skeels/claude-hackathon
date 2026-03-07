@@ -3,6 +3,7 @@ Shared Claude API client. All services import from here.
 No other module should import anthropic directly.
 """
 
+import asyncio
 import json
 import os
 
@@ -14,6 +15,7 @@ load_dotenv()
 _client = anthropic.AsyncAnthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"))
 
 MODEL = "claude-sonnet-4-20250514"
+_MAX_RETRIES = 3
 
 
 async def send_message(
@@ -21,21 +23,30 @@ async def send_message(
     user_prompt: str,
     *,
     json_mode: bool = False,
+    max_tokens: int = 1024,
 ) -> str:
     """Send a message to Claude and return the text response.
 
+    Retries up to 3 times with exponential backoff on overload (529) or rate-limit (429) errors.
     If json_mode is True, the response is expected to be valid JSON.
     Raises ValueError if Claude returns empty content.
-    Raises anthropic.APIError on upstream failures.
+    Raises anthropic.APIError on upstream failures after all retries.
     """
     messages = [{"role": "user", "content": user_prompt}]
 
-    response = await _client.messages.create(
-        model=MODEL,
-        max_tokens=4096,
-        system=system_prompt,
-        messages=messages,
-    )
+    for attempt in range(_MAX_RETRIES):
+        try:
+            response = await _client.messages.create(
+                model=MODEL,
+                max_tokens=max_tokens,
+                system=system_prompt,
+                messages=messages,
+            )
+            break
+        except (anthropic.InternalServerError, anthropic.RateLimitError):
+            if attempt == _MAX_RETRIES - 1:
+                raise
+            await asyncio.sleep(2**attempt)  # 1s, 2s
 
     text = response.content[0].text
     if not text:
