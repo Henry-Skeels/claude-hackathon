@@ -626,52 +626,6 @@
     padding: 1px 2px !important;
     width: auto;
   }
-
-  /* ── Avoid chips (red variant) ── */
-  .chip[data-avoid]:hover { border-color: #b91c1c; color: #b91c1c; background: #fee2e240; }
-  .chip[data-avoid].selected { background: #b91c1c; border-color: #b91c1c; color: white; }
-
-  /* ── Conversational profile box ── */
-  .convo-textarea {
-    width: 100%;
-    min-height: 70px;
-    resize: vertical;
-    padding: 7px 10px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    font-size: 12px;
-    font-family: inherit;
-    background: var(--bg);
-    color: var(--text);
-    transition: border-color 0.15s, box-shadow 0.15s;
-  }
-  .convo-textarea:focus {
-    outline: none;
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(9,105,218,0.15);
-    background: white;
-  }
-  .convo-result {
-    margin-top: 8px;
-    padding: 8px 10px;
-    background: #f0fdf4;
-    border: 1px solid #bbf7d0;
-    border-radius: 6px;
-    font-size: 11px;
-    line-height: 1.65;
-    color: #14532d;
-    display: none;
-    white-space: pre-wrap;
-  }
-  .convo-result.show { display: block; }
-  .convo-result-title {
-    font-weight: 600;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    color: #166534;
-    margin-bottom: 5px;
-  }
 </style>
 </head>
 <body>
@@ -731,49 +685,13 @@
       </div>
 
       <label>Priorities <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
-      <div class="chip-section-label">Compensation</div>
-      <div class="chip-group" id="chips-priorities-comp"></div>
-      <div class="chip-section-label">Career Growth</div>
-      <div class="chip-group" id="chips-priorities-career"></div>
-      <div class="chip-section-label">Work Life</div>
-      <div class="chip-group" id="chips-priorities-work"></div>
-      <div class="chip-section-label">Mission</div>
-      <div class="chip-group" id="chips-priorities-mission"></div>
-      <div class="tag-box" id="tags-priorities" onclick="this.querySelector('.tag-input').focus()">
-        <input class="tag-input" type="text" placeholder="Add custom priority…" onkeydown="handleTagInput(event,'priorities')">
-      </div>
+      <input type="text" id="priorities" placeholder="e.g. remote work, high impact, salary" />
 
       <div id="gen-error" class="error-msg"></div>
 
       <button class="btn btn-primary" id="gen-btn" onclick="generateTree()">
         ▶ Generate Career Tree
       </button>
-    </div>
-
-    <div class="section">
-      <div class="section-title">Career &amp; Preferences</div>
-
-      <label>Career Stage</label>
-      <div class="chip-group" id="chips-stage"></div>
-
-      <label>Work Style</label>
-      <div class="chip-group" id="chips-workstyle"></div>
-
-      <label>Core Values <span style="font-weight:400;color:var(--text-muted)">(pick your top ones)</span></label>
-      <div class="chip-group" id="chips-values"></div>
-
-      <label>Sectors to Avoid <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
-      <div class="chip-group" id="chips-avoid"></div>
-    </div>
-
-    <div class="section">
-      <div class="section-title">Tell Us More <span style="font-weight:400;color:var(--text-muted);text-transform:none;letter-spacing:0;font-size:10px">— optional but powerful</span></div>
-      <textarea class="convo-textarea" id="convo-input" placeholder="Describe your background, ambitions, constraints, or anything else that should shape your career tree…"></textarea>
-      <button class="btn btn-ghost" style="width:100%;margin-top:8px;font-size:11px" onclick="analyseProfile(this)">✨ Analyse my profile</button>
-      <div class="convo-result" id="convo-result">
-        <div class="convo-result-title">AI Insights</div>
-        <div id="convo-result-body"></div>
-      </div>
     </div>
 
     <div class="section">
@@ -926,31 +844,6 @@ const INTEREST_CHIPS = {
   'chips-interests-creative':['UX Design','Writing','Film & Media','Music','Visual Art','Architecture'],
 };
 
-const PRIORITY_CHIPS = {
-  'chips-priorities-comp':   ['High salary','Equity / stock','Job security','Good benefits'],
-  'chips-priorities-career': ['Rapid progression','Learning & growth','Mentorship','Prestige'],
-  'chips-priorities-work':   ['Remote work','Flexible hours','Work-life balance','Autonomy'],
-  'chips-priorities-mission':['Social impact','Innovation','Global reach','Creative work'],
-};
-
-// Extra chips with special behaviour configs
-const EXTRA_CHIP_GROUPS = {
-  'chips-stage': {
-    chips: ['Fresh grad','1–3 yrs exp','Mid-career (5+ yrs)','Career changer'],
-    singleSelect: true,
-  },
-  'chips-workstyle': {
-    chips: ['Remote','Hybrid','On-site','Team-oriented','Solo / independent','Fast-paced','Steady pace','Highly structured','Creative freedom'],
-  },
-  'chips-values': {
-    chips: ['Salary','Prestige','Autonomy','Social impact','Innovation','Job security','Creativity','Work-life balance','International'],
-  },
-  'chips-avoid': {
-    chips: ['Finance / Banking','Defence','Oil & Gas','Pharma / Biotech','Consulting','Government','Retail','Gaming'],
-    avoid: true,
-  },
-};
-
 // ─── Presets ─────────────────────────────────────────────────────────────────
 const PRESETS = [
   {
@@ -983,15 +876,15 @@ function initPresets() {
     btn.innerHTML = `<span class="pname">${preset.name}</span><span class="pdesc">${preset.desc}</span>`;
     btn.onclick = () => {
       document.getElementById('degree').value = preset.p.degree;
-      // Clear all chips
+      document.getElementById('priorities').value = preset.p.priorities;
+      // Clear chips
       document.querySelectorAll('.chip.selected').forEach(c => c.classList.remove('selected'));
-      // Clear all tags
-      ['skills','interests','priorities'].forEach(ns => {
-        document.getElementById(`tags-${ns}`)?.querySelectorAll('.tag').forEach(t => t.remove());
+      // Clear tags
+      ['skills','interests'].forEach(ns => {
+        document.getElementById(`tags-${ns}`).querySelectorAll('.tag').forEach(t => t.remove());
       });
       applyChipsAndTags('skills', preset.p.skills);
       applyChipsAndTags('interests', preset.p.interests);
-      applyChipsAndTags('priorities', preset.p.priorities);
     };
     grid.appendChild(btn);
   });
@@ -1057,34 +950,22 @@ async function callOllama(messages) {
 
 async function callClaude(messages) {
   if (!cfg.claude.key) throw new Error('Claude API key not set. Open Settings to add it.');
-  const DELAYS = [3000, 8000, 15000]; // ms to wait between attempts (covers both 429 and 529)
-  for (let attempt = 0; attempt <= DELAYS.length; attempt++) {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': cfg.claude.key,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify({ model: cfg.claude.model, max_tokens: 1024, messages }),
-    });
-    const retryable = res.status === 529 || res.status === 429;
-    if (retryable && attempt < DELAYS.length) {
-      const wait = DELAYS[attempt];
-      const msg = `API busy — retrying in ${wait / 1000}s (attempt ${attempt + 1}/${DELAYS.length + 1})…`;
-      setS(msg);
-      setLoading(true, msg);
-      await new Promise(r => setTimeout(r, wait));
-      continue;
-    }
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error?.message ?? `Claude API error ${res.status}`);
-    }
-    const data = await res.json();
-    return data.content?.[0]?.text ?? '';
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': cfg.claude.key,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({ model: cfg.claude.model, max_tokens: 4096, messages }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message ?? `Claude API error ${res.status}`);
   }
+  const data = await res.json();
+  return data.content?.[0]?.text ?? '';
 }
 
 // ─── JSON extraction ──────────────────────────────────────────────────────────
@@ -1113,11 +994,6 @@ Skills: ${p.skills || 'not specified'}
 Interests: ${p.interests || 'not specified'}
 Priorities: ${p.priorities || 'not specified'}`;
 
-  if (p.stage)        prompt += `\nCareer stage: ${p.stage}`;
-  if (p.workStyle)    prompt += `\nWork style preferences: ${p.workStyle}`;
-  if (p.values)       prompt += `\nCore values: ${p.values}`;
-  if (p.avoidSectors) prompt += `\nSectors to AVOID — do not include these in the tree: ${p.avoidSectors}`;
-
   if (cvText) {
     prompt += `\n\nCV / Resume excerpt:\n${cvText}`;
   } else if (cvFilename) {
@@ -1127,10 +1003,6 @@ Priorities: ${p.priorities || 'not specified'}`;
   const urls = getGithubUrls();
   if (urls.length) {
     prompt += `\n\nProjects / Portfolio links:\n${urls.join('\n')}`;
-  }
-
-  if (extraContext) {
-    prompt += `\n\nAdditional profile insights:\n${extraContext}`;
   }
 
   prompt += `
@@ -1212,14 +1084,10 @@ Give concise, practical advice. Do not hallucinate salary numbers. Max 150 words
 // ─── Tree generation ──────────────────────────────────────────────────────────
 async function generateTree() {
   const profile = {
-    degree:       document.getElementById('degree').value.trim(),
-    skills:       getSkills(),
-    interests:    getInterests(),
-    priorities:   getPriorities(),
-    stage:        getCareerStage(),
-    workStyle:    getWorkStyle(),
-    values:       getCoreValues(),
-    avoidSectors: getAvoidSectors(),
+    degree:    document.getElementById('degree').value.trim(),
+    skills:    getSkills(),
+    interests: getInterests(),
+    priorities:document.getElementById('priorities').value.trim(),
   };
 
   if (!profile.degree) {
@@ -1495,41 +1363,16 @@ function appendMsg(role, text) {
 }
 
 // ─── Chip + Tag helpers ───────────────────────────────────────────────────────
-function createChip(label, opts = {}) {
-  const chip = document.createElement('span');
-  chip.className = 'chip';
-  chip.textContent = label;
-  chip.dataset.value = label;
-  if (opts.avoid) chip.dataset.avoid = 'true';
-  chip.onclick = opts.onclick;
-  return chip;
-}
-
 function initChips() {
-  // Standard multi-select groups
-  Object.entries({ ...SKILL_CHIPS, ...INTEREST_CHIPS, ...PRIORITY_CHIPS }).forEach(([groupId, labels]) => {
+  Object.entries({ ...SKILL_CHIPS, ...INTEREST_CHIPS }).forEach(([groupId, labels]) => {
     const container = document.getElementById(groupId);
     if (!container) return;
     labels.forEach(label => {
-      const chip = createChip(label, { onclick: () => chip.classList.toggle('selected') });
-      container.appendChild(chip);
-    });
-  });
-
-  // Extra groups with special behaviours (single-select, avoid)
-  Object.entries(EXTRA_CHIP_GROUPS).forEach(([groupId, config]) => {
-    const container = document.getElementById(groupId);
-    if (!container) return;
-    config.chips.forEach(label => {
-      const chip = createChip(label, {
-        avoid: config.avoid,
-        onclick: () => {
-          if (config.singleSelect) {
-            container.querySelectorAll('.chip').forEach(c => c.classList.remove('selected'));
-          }
-          chip.classList.toggle('selected');
-        },
-      });
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = label;
+      chip.dataset.value = label;
+      chip.onclick = () => chip.classList.toggle('selected');
       container.appendChild(chip);
     });
   });
@@ -1545,49 +1388,8 @@ function getTagValues(ns) {
     .map(t => t.dataset.value).filter(Boolean);
 }
 
-function getSkills()     { return [...getChipValues('skills'),    ...getTagValues('skills')].join(', '); }
-function getInterests()  { return [...getChipValues('interests'), ...getTagValues('interests')].join(', '); }
-function getPriorities() { return [...getChipValues('priorities'),...getTagValues('priorities')].join(', '); }
-
-function getCareerStage() {
-  const sel = document.querySelector('#chips-stage .chip.selected');
-  return sel ? sel.dataset.value : '';
-}
-function getWorkStyle()    { return Array.from(document.querySelectorAll('#chips-workstyle .chip.selected')).map(c=>c.dataset.value).join(', '); }
-function getCoreValues()   { return Array.from(document.querySelectorAll('#chips-values .chip.selected')).map(c=>c.dataset.value).join(', '); }
-function getAvoidSectors() { return Array.from(document.querySelectorAll('#chips-avoid .chip.selected')).map(c=>c.dataset.value).join(', '); }
-
-// ─── Conversational profile analysis ─────────────────────────────────────────
-let extraContext = '';
-
-async function analyseProfile(btn) {
-  const text = document.getElementById('convo-input').value.trim();
-  if (!text) return;
-
-  btn.disabled = true;
-  btn.textContent = '⏳ Analysing…';
-
-  try {
-    const prompt = `You are helping build a user profile for a career path advisor.
-
-The user has written: "${text}"
-
-Extract key career-relevant insights and return ONLY a concise bullet-point summary (max 6 bullets) covering things like: academic/professional background, career stage or ambitions, personal constraints, sectors or roles mentioned, work style signals.
-
-Start each bullet with "• ". No intro text, no outro.`;
-
-    const raw = await callAI([{ role: 'user', content: prompt }]);
-    extraContext = raw.trim();
-    document.getElementById('convo-result-body').textContent = extraContext;
-    document.getElementById('convo-result').classList.add('show');
-    btn.textContent = '✓ Profile analysed — regenerate tree to apply';
-  } catch (err) {
-    btn.textContent = '✨ Analyse my profile';
-    console.error(err);
-  } finally {
-    btn.disabled = false;
-  }
-}
+function getSkills()    { return [...getChipValues('skills'),    ...getTagValues('skills')].join(', '); }
+function getInterests() { return [...getChipValues('interests'), ...getTagValues('interests')].join(', '); }
 
 function handleTagInput(event, ns) {
   if (event.key === 'Enter' || event.key === ',') {
