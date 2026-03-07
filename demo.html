@@ -269,6 +269,15 @@
   .type-role         { background: #dafbe1; color: #116329; }
   .type-specialisation { background: #fff1e5; color: #953800; }
 
+  .profile-card { padding: 4px 2px; }
+  .profile-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .profile-card-name { font-size: 15px; font-weight: 700; color: #1a2233; }
+  .profile-card-stage-badge { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 12px; background: #ddf4ff; color: #0550ae; }
+  .profile-section { margin-bottom: 10px; }
+  .profile-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; color: #8a99ae; margin-bottom: 4px; }
+  .profile-value { font-size: 13px; color: #2d3748; line-height: 1.5; }
+  .profile-chip { display: inline-block; background: #f0f4fa; border: 1px solid #e0e7f1; border-radius: 6px; padding: 2px 8px; font-size: 12px; color: #3d5a80; margin: 2px 3px 2px 0; }
+
   .detail-body { padding: 12px 14px; flex: 1; }
 
   .dsec { margin-bottom: 14px; }
@@ -1292,11 +1301,17 @@ User Profile:
 
   prompt += `\n\n${stageInstructions(p.stage, p.degree)}
 
+IMPORTANT — GENERATE ONLY TWO LEVELS NOW:
+Generate ONLY the root node (YOU) and Level 1 (domain) nodes.
+Do NOT generate Level 2 (role) or Level 3 (specialisation) nodes.
+The user will expand each domain interactively. The level structure above is for context only.
+
 Return ONLY a JSON object — no markdown, no explanation:
-{"nodes":[{"id":"snake_case_id","label":"Display Name","type":"root|domain|role|specialisation","description":"one sentence"}],"edges":[{"source":"parent_id","target":"child_id"}]}
+{"nodes":[{"id":"snake_case_id","label":"Display Name","type":"root|domain","description":"one sentence"}],"edges":[{"source":"parent_id","target":"child_id"}]}
 
 Rules:
 - The root node MUST be: id="you", label="YOU", type="root", description="Your personalised career path"
+- All other nodes must have type "domain"
 - All IDs must be unique snake_case strings
 - Tailor every node to the user's specific profile
 - Return ONLY the JSON, nothing else`;
@@ -1348,22 +1363,39 @@ Return ONLY the JSON, nothing else.`;
   return prompt;
 }
 
+function stageExpandInstructions(node, profile, count) {
+  const stage = profile?.stage;
+  const n = count ?? 4;
+  if (stage === 'GCSE') {
+    if (node.type === 'domain') return `Generate EXACTLY ${n} A-Level subjects (type: "role") for this subject grouping.`;
+    if (node.type === 'role')   return `Generate EXACTLY ${n} university degree options (type: "specialisation") that these A-Level results can lead to.`;
+  }
+  if (stage === 'A-Level') {
+    if (node.type === 'domain') return `Generate EXACTLY ${n} specific degree courses (type: "role") within this degree area.`;
+    if (node.type === 'role')   return `Generate EXACTLY ${n} career destination paths (type: "specialisation") for graduates of this degree.`;
+  }
+  if (node.type === 'domain') return `Generate EXACTLY ${n} specific job roles (type: "role") within this career domain.`;
+  if (node.type === 'role')   return `Generate EXACTLY ${n} specialisations or niche paths (type: "specialisation") within this role.`;
+  return `Generate EXACTLY ${n} child nodes.`;
+}
+
 function expandNodePrompt(node, profile) {
   const childType = node.type === 'domain' ? 'role' : 'specialisation';
   return `You are a career advisor. Given a career node, generate deeper branches.
 
 Parent node: ${node.label} (type: ${node.type}, id: ${node.id})
+Stage: ${profile?.stage || 'university'}
 User background:
   Degree: ${profile.degree}
   Skills: ${profile.skills || 'not specified'}
   Interests: ${profile.interests || 'not specified'}
   Priorities: ${profile.priorities || 'not specified'}
 
+${stageExpandInstructions(node, profile, 4)}
 Return ONLY a JSON object — no markdown, no explanation:
 {"nodes":[{"id":"${node.id}__child_id","label":"Display Name","type":"${childType}","description":"one sentence"}],"edges":[{"source":"${node.id}","target":"${node.id}__child_id"}]}
 
 Rules:
-- Generate EXACTLY 4 child nodes of type "${childType}"
 - ALL child node IDs must start with "${node.id}__" (e.g. "${node.id}__example_role")
 - ALL edges must have source equal to "${node.id}"
 - Tailor branches to the user's skills and interests
@@ -1376,6 +1408,7 @@ function expandMoreNodePrompt(node, existingChildren, profile) {
   return `You are a career advisor. Generate additional career branches for a node that already has some.
 
 Parent node: ${node.label} (type: ${node.type}, id: ${node.id})
+Stage: ${profile?.stage || 'university'}
 User background:
   Degree: ${profile.degree}
   Skills: ${profile.skills || 'not specified'}
@@ -1385,7 +1418,7 @@ User background:
 Already generated children (DO NOT repeat these):
 ${existingList}
 
-Generate EXACTLY 3 ADDITIONAL child nodes of type "${childType}" that are distinct from the ones above.
+${stageExpandInstructions(node, profile, 3).replace('Generate EXACTLY', 'Generate EXACTLY')} These must be ADDITIONAL nodes distinct from the ones listed above.
 Return ONLY a JSON object — no markdown, no explanation:
 {"nodes":[{"id":"${node.id}__new_id","label":"Display Name","type":"${childType}","description":"one sentence"}],"edges":[{"source":"${node.id}","target":"${node.id}__new_id"}]}
 
@@ -1592,6 +1625,32 @@ function renderTree(data) {
     .attr('font-weight', d => d.data.type === 'root' ? '600' : '400');
 }
 
+// ─── YOU profile card ─────────────────────────────────────────────────────────
+function buildProfileCard(p) {
+  if (!p) return '<p style="color:#666">Profile not loaded.</p>';
+  const chip = v => `<span class="profile-chip">${v}</span>`;
+  const chips = arr => {
+    if (!arr) return '';
+    const items = Array.isArray(arr) ? arr : arr.split(',').map(s => s.trim()).filter(Boolean);
+    return items.map(chip).join('');
+  };
+  const section = (label, content) => content
+    ? `<div class="profile-section"><div class="profile-label">${label}</div><div class="profile-value">${content}</div></div>`
+    : '';
+  return `
+    <div class="profile-card">
+      <div class="profile-card-header">
+        <div class="profile-card-name">Your Profile</div>
+        <div class="profile-card-stage-badge">${p.stage || 'Student'}</div>
+      </div>
+      ${section('Degree / Field', p.degree)}
+      ${section('Skills', chips(p.skills))}
+      ${section('Interests', chips(p.interests))}
+      ${section('Priorities', chips(p.priorities))}
+      ${section('Avoiding', p.avoidSectors)}
+    </div>`;
+}
+
 // ─── Node detail ──────────────────────────────────────────────────────────────
 function selectNode(data) {
   d3.selectAll('.node').classed('selected', d => d.data.id === data.id);
@@ -1606,7 +1665,11 @@ function selectNode(data) {
   body.innerHTML = '<div class="mini-spinner"><div class="spinner" style="width:14px;height:14px;border-width:2px"></div>Loading details…</div>';
 
   document.getElementById('detail-panel').classList.add('show');
-  loadNodeDetail(data, body);
+  if (data.id === 'you') {
+    body.innerHTML = buildProfileCard(userProfile);
+  } else {
+    loadNodeDetail(data, body);
+  }
 
   // Inject or update "Explore Further" button
   const panel = document.getElementById('detail-panel');
