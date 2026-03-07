@@ -98,3 +98,17 @@ export interface ChatRequest {
 export interface ChatResponse {
   reply: string;
 }
+
+// ── Node Expansion ─────────────────────────────────────────────────────────────
+
+export interface ExpandNodeRequest {
+  node_id: string;
+  node_label: string;
+  node_type: NodeType;
+  profile: UserProfile;
+}
+
+export interface ExpandNodeResponse {
+  nodes: CareerNode[];
+  edges: CareerEdge[];
+}

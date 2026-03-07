@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { UserProfile, CareerTree, NodeDetails, SkillGap } from "./types";
-import { generateTree, getNodeDetails, getSkillGap } from "./api";
+import { generateTree, getNodeDetails, getSkillGap, expandNode } from "./api";
 import ProfileForm from "./components/ProfileForm";
 import CareerTreeView from "./components/CareerTreeView";
 import NodePanel from "./components/NodePanel";
@@ -17,6 +17,8 @@ function App() {
   const [treeLoading, setTreeLoading] = useState(false);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [skillGapLoading, setSkillGapLoading] = useState(false);
+  const [expandingNodeId, setExpandingNodeId] = useState<string | null>(null);
+  const [expandedNodeIds, setExpandedNodeIds] = useState<Set<string>>(new Set());
 
   const handleProfileSubmit = async (p: UserProfile) => {
     setProfile(p);
@@ -32,6 +34,31 @@ function App() {
       console.error("Failed to generate tree:", err);
     } finally {
       setTreeLoading(false);
+    }
+  };
+
+  const handleExpandNode = async (nodeId: string) => {
+    if (!profile || !tree) return;
+    const node = tree.nodes.find((n: import("./types").CareerNode) => n.id === nodeId);
+    if (!node) return;
+    setExpandingNodeId(nodeId);
+    try {
+      const res = await expandNode({
+        node_id: node.id,
+        node_label: node.label,
+        node_type: node.type,
+        profile,
+      });
+      setTree((prev: CareerTree | null) =>
+        prev
+          ? { nodes: [...prev.nodes, ...res.nodes], edges: [...prev.edges, ...res.edges] }
+          : prev
+      );
+      setExpandedNodeIds((prev: Set<string>) => new Set(prev).add(nodeId));
+    } catch (err) {
+      console.error("Failed to expand node:", err);
+    } finally {
+      setExpandingNodeId(null);
     }
   };
 
