@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Career Path Explorer — Demo</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --surface: #ffffff;
+    --border: #d0d7de;
+    --text: #24292f;
+    --text-muted: #57606a;
+    --primary: #0969da;
+    --primary-hover: #0757b8;
+    --node-root: #0969da;
+    --node-domain: #8250df;
+    --node-role: #1a7f37;
+    --node-spec: #bc4c00;
+    --shadow: 0 1px 3px rgba(27,31,36,0.12), 0 8px 24px rgba(66,74,83,0.12);
+    --radius: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+
+  header h1 { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+
+  .badge {
+    font-size: 10px;
+    background: #ddf4ff;
+    color: #0550ae;
+    border: 1px solid #54aeff40;
+    padding: 1px 7px;
+    border-radius: 20px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+  }
+
+  /* ── Main layout ── */
+  .main { display: flex; flex: 1; overflow: hidden; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 260px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+
+  .section {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    margin-bottom: 4px;
+    margin-top: 10px;
+    color: var(--text);
+  }
+
+  label:first-of-type { margin-top: 0; }
+
+  input[type="text"], textarea, select {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: inherit;
+    background: var(--bg);
+    color: var(--text);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  input[type="text"]:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(9,105,218,0.15);
+    background: white;
+  }
+
+  textarea { resize: vertical; min-height: 52px; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px 12px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    font-family: inherit;
+    line-height: 1;
+  }
+
+  .btn:active { transform: scale(0.97); }
+
+  .btn-primary { background: var(--primary); color: white; width: 100%; margin-top: 12px; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-primary:disabled { background: #8c959f; cursor: not-allowed; transform: none; }
+
+  .btn-ghost {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text-muted);
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+
+  .btn-ghost:hover { background: var(--bg); color: var(--text); }
+
+  /* Presets */
+  .preset-grid { display: flex; flex-direction: column; gap: 5px; }
+
+  .preset-btn {
+    text-align: left;
+    padding: 8px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color 0.15s, background 0.15s;
+    color: var(--text);
+  }
+
+  .preset-btn:hover { border-color: var(--primary); background: #ddf4ff40; }
+  .preset-btn .pname { font-size: 12px; font-weight: 500; display: block; }
+  .preset-btn .pdesc { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+
+  /* ── Tree area ── */
+  .tree-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+
+  #tree-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 60% 40%, #eef2ff 0%, var(--bg) 65%);
+  }
+
+  #tree-svg { width: 100%; height: 100%; cursor: grab; }
+  #tree-svg:active { cursor: grabbing; }
+
+  .empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    gap: 10px;
+    pointer-events: none;
+  }
+
+  .empty-icon { font-size: 44px; opacity: 0.35; }
+  .empty-state p { font-size: 14px; opacity: 0.6; }
+  .empty-hint { font-size: 12px; opacity: 0.45; }
+
+  /* Loading */
+  .loading-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(246,248,250,0.88);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    z-index: 20;
+    backdrop-filter: blur(3px);
+  }
+
+  .loading-overlay.show { display: flex; }
+
+  .spinner {
+    width: 32px; height: 32px;
+    border: 3px solid var(--border);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 13px; color: var(--text-muted); }
+
+  /* ── Detail panel ── */
+  .detail-panel {
+    width: 300px;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: none;
+    flex-direction: column;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+
+  .detail-panel.show { display: flex; }
+
+  .detail-header {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+
+  .detail-header h2 { font-size: 14px; font-weight: 600; line-height: 1.3; }
+
+  .type-badge {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 20px;
+    font-weight: 500;
+    flex-shrink: 0;
+    margin-top: 2px;
+    text-transform: capitalize;
+  }
+
+  .type-root         { background: #ddf4ff; color: #0550ae; }
+  .type-domain       { background: #fbefff; color: #6e40c9; }
+  .type-role         { background: #dafbe1; color: #116329; }
+  .type-specialisation { background: #fff1e5; color: #953800; }
+
+  .detail-body { padding: 12px 14px; flex: 1; }
+
+  .dsec { margin-bottom: 14px; }
+  .dsec h4 {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+  }
+
+  .dsec p, .dsec ul { font-size: 12px; line-height: 1.6; color: var(--text); }
+  .dsec ul { padding-left: 14px; }
+  .dsec li { margin-bottom: 3px; }
+
+  .mini-spinner { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); padding: 4px 0; }
+
+  /* D3 nodes */
+  .link { fill: none; stroke: #c8d3e0; stroke-width: 1.5; }
+
+  .node circle {
+    cursor: pointer;
+    stroke-width: 2;
+    transition: filter 0.2s;
+    filter: drop-shadow(0 1px 3px rgba(0,0,0,0.18));
+  }
+
+  .node circle:hover { filter: drop-shadow(0 3px 8px rgba(0,0,0,0.28)); }
+  .node.selected circle { stroke-width: 3; filter: drop-shadow(0 0 10px rgba(9,105,218,0.5)); }
+  .node text { font-size: 11.5px; font-family: inherit; cursor: pointer; user-select: none; }
+
+  /* Legend */
+  .legend {
+    position: absolute; top: 10px; right: 10px;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11px;
+    pointer-events: none;
+    display: none;
+    backdrop-filter: blur(4px);
+  }
+
+  .legend.show { display: block; }
+  .legend-item { display: flex; align-items: center; gap: 6px; color: var(--text-muted); margin-bottom: 4px; }
+  .legend-item:last-child { margin-bottom: 0; }
+  .ldot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── Status bar ── */
+  .statusbar {
+    padding: 5px 16px;
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+    display: flex;
+    gap: 16px;
+  }
+
+  .statusbar span { color: var(--text); font-weight: 500; }
+
+  /* Error */
+  .error-msg {
+    background: #fff8f8;
+    border: 1px solid #ffcdd2;
+    color: #b71c1c;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    margin-top: 8px;
+    display: none;
+  }
+
+  .error-msg.show { display: block; }
+
+  /* ── Chat ── */
+  .chat-fab {
+    position: fixed; bottom: 18px; right: 18px;
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: white;
+    border: none;
+    font-size: 18px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(9,105,218,0.4);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s, transform 0.15s;
+  }
+
+  .chat-fab.show { display: flex; }
+  .chat-fab:hover { background: var(--primary-hover); transform: scale(1.07); }
+
+  .chat-panel {
+    position: fixed; bottom: 74px; right: 18px;
+    width: 340px; height: 460px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    display: none;
+    flex-direction: column;
+    z-index: 99;
+    overflow: hidden;
+  }
+
+  .chat-panel.show { display: flex; }
+
+  .chat-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+
+  .chat-header h3 { font-size: 13px; font-weight: 600; }
+
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .msg {
+    max-width: 88%;
+    padding: 7px 11px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+
+  .msg.user { background: var(--primary); color: white; align-self: flex-end; border-bottom-right-radius: 3px; }
+  .msg.assistant { background: var(--bg); border: 1px solid var(--border); align-self: flex-start; border-bottom-left-radius: 3px; }
+
+  .chat-input-row {
+    padding: 8px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .chat-input-row input {
+    flex: 1;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    font-size: 12px;
+    font-family: inherit;
+    background: var(--bg);
+  }
+
+  .chat-input-row input:focus { outline: none; border-color: var(--primary); background: white; }
+
+  .chat-send-btn {
+    padding: 7px 12px;
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 18px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 500;
+  }
+
+  .chat-send-btn:hover { background: var(--primary-hover); }
+  .chat-send-btn:disabled { background: #8c959f; cursor: not-allowed; }
+
+  /* ── Settings modal ── */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(27,31,36,0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+  }
+
+  .overlay.show { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 20px 22px;
+    width: 400px;
+    box-shadow: 0 16px 48px rgba(27,31,36,0.24);
+    border: 1px solid var(--border);
+  }
+
+  .modal h2 { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+
+  .tab {
+    padding: 7px 12px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    color: var(--text-muted);
+    font-family: inherit;
+    transition: color 0.15s;
+  }
+
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .note {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 10px;
+    line-height: 1.5;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+
+  code {
+    font-family: 'SFMono-Regular', Consolas, monospace;
+    font-size: 10.5px;
+    background: #eef2ff;
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #4f46e5;
+  }
+
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .modal-footer .btn { width: auto; margin-top: 0; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <h1>🌳 Career Path Explorer <span class="badge">DEMO</span></h1>
+  <button class="btn btn-ghost" onclick="openSettings()">⚙ Settings</button>
+</header>
+
+<div class="main">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="section">
+      <div class="section-title">Profile</div>
+
+      <label>Degree / Field of Study</label>
+      <input type="text" id="degree" placeholder="e.g. Computer Science" />
+
+      <label>Skills</label>
+      <textarea id="skills" placeholder="e.g. Python, data analysis, communication"></textarea>
+
+      <label>Interests</label>
+      <textarea id="interests" placeholder="e.g. AI, healthcare, sustainability"></textarea>
+
+      <label>Priorities <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
+      <input type="text" id="priorities" placeholder="e.g. remote work, high impact, salary" />
+
+      <div id="gen-error" class="error-msg"></div>
+
+      <button class="btn btn-primary" id="gen-btn" onclick="generateTree()">
+        ▶ Generate Career Tree
+      </button>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Quick Presets</div>
+      <div class="preset-grid" id="preset-grid"></div>
+    </div>
+  </div>
+
+  <!-- Tree -->
+  <div class="tree-area">
+    <div id="tree-container">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">🌳</div>
+        <p>Fill in your profile and click Generate</p>
+        <p class="empty-hint">Open Settings first to configure your AI provider</p>
+      </div>
+
+      <div class="loading-overlay" id="loading">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loading-text">Generating your career tree…</div>
+      </div>
+
+      <svg id="tree-svg"></svg>
+
+      <div class="legend" id="legend">
+        <div class="legend-item"><div class="ldot" style="background:#0969da"></div>Degree (root)</div>
+        <div class="legend-item"><div class="ldot" style="background:#8250df"></div>Domain</div>
+        <div class="legend-item"><div class="ldot" style="background:#1a7f37"></div>Role</div>
+        <div class="legend-item"><div class="ldot" style="background:#bc4c00"></div>Specialisation</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail panel -->
+  <div class="detail-panel" id="detail-panel">
+    <div class="detail-header">
+      <div>
+        <h2 id="detail-title"></h2>
+        <span class="type-badge" id="detail-badge"></span>
+      </div>
+      <button class="btn btn-ghost" onclick="closeDetail()" style="padding:3px 7px;font-size:11px">✕</button>
+    </div>
+    <div class="detail-body" id="detail-body">
+      <div class="mini-spinner">
+        <div class="spinner" style="width:14px;height:14px;border-width:2px"></div>
+        Loading details…
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Status bar -->
+<div class="statusbar">
+  <div>Provider: <span id="s-provider">Not configured</span></div>
+  <div>Status: <span id="s-status">Idle</span></div>
+</div>
+
+<!-- Chat FAB -->
+<button class="chat-fab" id="chat-fab" onclick="toggleChat()" title="Career Assistant">💬</button>
+
+<!-- Chat panel -->
+<div class="chat-panel" id="chat-panel">
+  <div class="chat-header">
+    <h3>💬 Career Assistant</h3>
+    <button class="btn btn-ghost" onclick="toggleChat()" style="padding:3px 7px;font-size:11px">✕</button>
+  </div>
+  <div class="chat-messages" id="chat-messages">
+    <div class="msg assistant">
+      Hi! Generate a career tree first, then ask me anything about the paths you're exploring.
+    </div>
+  </div>
+  <div class="chat-input-row">
+    <input type="text" id="chat-input" placeholder="Ask about a career path…" onkeydown="if(event.key==='Enter')sendChat()" />
+    <button class="chat-send-btn" id="chat-send" onclick="sendChat()">Send</button>
+  </div>
+</div>
+
+<!-- Settings modal -->
+<div class="overlay" id="settings-overlay" onclick="if(event.target===this)closeSettings()">
+  <div class="modal">
+    <h2>⚙ AI Provider Settings</h2>
+
+    <div class="tabs">
+      <button class="tab active" id="tab-ollama-btn" onclick="switchTab('ollama')">🦙 Ollama (Local)</button>
+      <button class="tab" id="tab-claude-btn" onclick="switchTab('claude')">☁ Claude API</button>
+    </div>
+
+    <div class="tab-pane active" id="pane-ollama">
+      <label>Ollama Base URL</label>
+      <input type="text" id="cfg-ollama-url" value="http://localhost:11434" />
+      <label>Model</label>
+      <input type="text" id="cfg-ollama-model" placeholder="e.g. llama3.2, mistral, qwen2.5" />
+      <div class="note">
+        Make sure Ollama is running. Pull a model first:<br>
+        <code>ollama pull llama3.2</code>
+      </div>
+    </div>
+
+    <div class="tab-pane" id="pane-claude">
+      <label>API Key</label>
+      <input type="text" id="cfg-claude-key" placeholder="sk-ant-api03-…" />
+      <label>Model</label>
+      <select id="cfg-claude-model">
+        <option value="claude-sonnet-4-6">Claude Sonnet 4.6 (recommended)</option>
+        <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5 (faster)</option>
+        <option value="claude-opus-4-6">Claude Opus 4.6 (most capable)</option>
+      </select>
+      <div class="note">
+        ⚠ For local/demo use only. Your key is stored in memory and only sent directly to the Anthropic API.
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeSettings()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSettings()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+const cfg = {
+  provider: 'ollama',
+  ollama: { url: 'http://localhost:11434', model: 'llama3.2' },
+  claude: { key: '', model: 'claude-sonnet-4-6' },
+};
+
+let treeData = null;
+let userProfile = null;
+let selectedNode = null;
+let chatHistory = [];
+let chatOpen = false;
+let activeTab = 'ollama';
+
+// ─── Presets ─────────────────────────────────────────────────────────────────
+const PRESETS = [
+  {
+    name: 'Computer Science',
+    desc: 'AI & software focus',
+    p: { degree: 'Computer Science', skills: 'Python, JavaScript, machine learning, algorithms', interests: 'artificial intelligence, startups, open source', priorities: 'innovation, remote work, high salary' }
+  },
+  {
+    name: 'Mechanical Engineering',
+    desc: 'Robotics & sustainability',
+    p: { degree: 'Mechanical Engineering', skills: 'CAD, MATLAB, thermodynamics, teamwork', interests: 'robotics, renewable energy, climate tech', priorities: 'technical challenge, societal impact' }
+  },
+  {
+    name: 'Psychology',
+    desc: 'Research & human-centred',
+    p: { degree: 'Psychology', skills: 'research methods, statistics, communication, empathy', interests: 'mental health, UX design, education', priorities: 'helping people, creativity, work-life balance' }
+  },
+  {
+    name: 'Business / Commerce',
+    desc: 'Finance & strategy',
+    p: { degree: 'Business Administration', skills: 'Excel, financial modelling, presentation, leadership', interests: 'entrepreneurship, finance, global markets', priorities: 'career progression, salary, global travel' }
+  },
+];
+
+function initPresets() {
+  const grid = document.getElementById('preset-grid');
+  PRESETS.forEach(preset => {
+    const btn = document.createElement('button');
+    btn.className = 'preset-btn';
+    btn.innerHTML = `<span class="pname">${preset.name}</span><span class="pdesc">${preset.desc}</span>`;
+    btn.onclick = () => {
+      document.getElementById('degree').value = preset.p.degree;
+      document.getElementById('skills').value = preset.p.skills;
+      document.getElementById('interests').value = preset.p.interests;
+      document.getElementById('priorities').value = preset.p.priorities;
+    };
+    grid.appendChild(btn);
+  });
+}
+
+// ─── Settings modal ───────────────────────────────────────────────────────────
+function openSettings() {
+  document.getElementById('cfg-ollama-url').value = cfg.ollama.url;
+  document.getElementById('cfg-ollama-model').value = cfg.ollama.model;
+  document.getElementById('cfg-claude-key').value = cfg.claude.key;
+  document.getElementById('cfg-claude-model').value = cfg.claude.model;
+  switchTab(cfg.provider);
+  document.getElementById('settings-overlay').classList.add('show');
+}
+
+function closeSettings() {
+  document.getElementById('settings-overlay').classList.remove('show');
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.getElementById('tab-ollama-btn').classList.toggle('active', tab === 'ollama');
+  document.getElementById('tab-claude-btn').classList.toggle('active', tab === 'claude');
+  document.getElementById('pane-ollama').classList.toggle('active', tab === 'ollama');
+  document.getElementById('pane-claude').classList.toggle('active', tab === 'claude');
+}
+
+function saveSettings() {
+  cfg.provider = activeTab;
+  cfg.ollama.url = document.getElementById('cfg-ollama-url').value.trim().replace(/\/$/, '');
+  cfg.ollama.model = document.getElementById('cfg-ollama-model').value.trim();
+  cfg.claude.key = document.getElementById('cfg-claude-key').value.trim();
+  cfg.claude.model = document.getElementById('cfg-claude-model').value;
+  updateStatus();
+  closeSettings();
+}
+
+function updateStatus() {
+  const el = document.getElementById('s-provider');
+  el.textContent = cfg.provider === 'ollama'
+    ? `Ollama — ${cfg.ollama.model || '(no model)'}`
+    : `Claude API — ${cfg.claude.model}`;
+}
+
+// ─── AI calls ─────────────────────────────────────────────────────────────────
+async function callAI(messages) {
+  return cfg.provider === 'ollama' ? callOllama(messages) : callClaude(messages);
+}
+
+async function callOllama(messages) {
+  const res = await fetch(`${cfg.ollama.url}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: cfg.ollama.model, messages, stream: false }),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => res.status);
+    throw new Error(`Ollama error ${res.status}: ${txt}`);
+  }
+  const data = await res.json();
+  return data.message?.content ?? '';
+}
+
+async function callClaude(messages) {
+  if (!cfg.claude.key) throw new Error('Claude API key not set. Open Settings to add it.');
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': cfg.claude.key,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({ model: cfg.claude.model, max_tokens: 4096, messages }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message ?? `Claude API error ${res.status}`);
+  }
+  const data = await res.json();
+  return data.content?.[0]?.text ?? '';
+}
+
+// ─── JSON extraction ──────────────────────────────────────────────────────────
+function extractJSON(text) {
+  // Strip markdown fences
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fenced) {
+    try { return JSON.parse(fenced[1].trim()); } catch {}
+  }
+  // Direct parse
+  try { return JSON.parse(text.trim()); } catch {}
+  // First {...} block
+  const block = text.match(/\{[\s\S]*\}/);
+  if (block) {
+    try { return JSON.parse(block[0]); } catch {}
+  }
+  throw new Error('Could not parse JSON from AI response. Try a larger model or regenerate.');
+}
+
+// ─── Prompts ──────────────────────────────────────────────────────────────────
+function treePrompt(p) {
+  return `You are a career advisor. Generate a career path tree for this user.
+
+Degree/Field: ${p.degree}
+Skills: ${p.skills}
+Interests: ${p.interests}
+Priorities: ${p.priorities || 'not specified'}
+
+Return ONLY a JSON object — no markdown, no explanation:
+{"nodes":[{"id":"snake_case_id","label":"Display Name","type":"root|domain|role|specialisation","description":"one sentence"}],"edges":[{"source":"parent_id","target":"child_id"}]}
+
+Rules:
+- Exactly 1 root node (type "root") representing the degree/field
+- 3-4 domain nodes (type "domain") as top-level career areas
+- 2-3 role nodes (type "role") per domain
+- 1-2 specialisation nodes (type "specialisation") per role
+- All IDs must be unique snake_case strings
+- Tailor branches to the user's skills and interests
+- Return ONLY the JSON, nothing else`;
+}
+
+function detailPrompt(node, profile) {
+  return `You are a career advisor. Provide details for this career role.
+
+Role: ${node.label} (${node.type})
+User background: ${profile.degree}, skills: ${profile.skills}
+
+Return ONLY a JSON object:
+{"description":"2-3 sentences about this role","responsibilities":["task 1","task 2","task 3","task 4"],"skills":["skill 1","skill 2","skill 3","skill 4"],"progression":"1-2 sentences on typical career progression","employers":["employer 1","employer 2","employer 3"]}
+
+Return ONLY the JSON, nothing else.`;
+}
+
+function chatMessages(profile, node, history, userMsg) {
+  const system = `You are a career advisor helping a student explore career paths.
+User profile: Degree in ${profile?.degree ?? 'unknown'}, skills: ${profile?.skills ?? 'unknown'}, interests: ${profile?.interests ?? 'unknown'}.
+${node ? `Currently discussing: ${node.label} (${node.type}) — ${node.description}` : 'No specific role selected.'}
+Give concise, practical advice. Do not hallucinate salary numbers. Max 150 words.`;
+
+  if (history.length === 0) {
+    return [{ role: 'user', content: `${system}\n\nUser question: ${userMsg}` }];
+  }
+
+  // With history: prepend system to first user message
+  const msgs = history.slice(-8).map(m => ({ role: m.role, content: m.content }));
+  msgs.unshift({ role: 'user', content: system });
+  msgs.push({ role: 'user', content: userMsg });
+  return msgs;
+}
+
+// ─── Tree generation ──────────────────────────────────────────────────────────
+async function generateTree() {
+  const profile = {
+    degree:    document.getElementById('degree').value.trim(),
+    skills:    document.getElementById('skills').value.trim(),
+    interests: document.getElementById('interests').value.trim(),
+    priorities:document.getElementById('priorities').value.trim(),
+  };
+
+  if (!profile.degree) {
+    showErr('gen-error', 'Please enter your degree or field of study.');
+    return;
+  }
+
+  hideErr('gen-error');
+  setLoading(true, 'Generating your career tree…');
+  setS('Generating…');
+  document.getElementById('gen-btn').disabled = true;
+
+  try {
+    const raw = await callAI([{ role: 'user', content: treePrompt(profile) }]);
+    const data = extractJSON(raw);
+
+    if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) {
+      throw new Error('AI returned an unexpected structure. Try regenerating.');
+    }
+
+    treeData = data;
+    userProfile = profile;
+
+    renderTree(data);
+    document.getElementById('empty-state').style.display = 'none';
+    document.getElementById('legend').classList.add('show');
+    document.getElementById('chat-fab').classList.add('show');
+    setS(`Ready — ${data.nodes.length} nodes, ${data.edges.length} edges`);
+
+  } catch (err) {
+    showErr('gen-error', err.message);
+    setS('Error');
+    console.error(err);
+  } finally {
+    setLoading(false);
+    document.getElementById('gen-btn').disabled = false;
+  }
+}
+
+// ─── D3 rendering ─────────────────────────────────────────────────────────────
+const COLORS = { root: '#0969da', domain: '#8250df', role: '#1a7f37', specialisation: '#bc4c00' };
+const RADII  = { root: 20, domain: 15, role: 11, specialisation: 8 };
+
+function toHierarchy(nodes, edges) {
+  const targets = new Set(edges.map(e => e.target));
+  const root = nodes.find(n => !targets.has(n.id)) ?? nodes[0];
+  const childrenOf = {};
+  edges.forEach(e => { (childrenOf[e.source] ??= []).push(e.target); });
+  const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+  const build = id => {
+    const n = { ...byId[id] };
+    const kids = childrenOf[id]?.map(build);
+    if (kids?.length) n.children = kids;
+    return n;
+  };
+  return build(root.id);
+}
+
+function renderTree(data) {
+  const svg = d3.select('#tree-svg');
+  svg.selectAll('*').remove();
+
+  const W = document.getElementById('tree-container').clientWidth;
+  const H = document.getElementById('tree-container').clientHeight;
+
+  const hier = d3.hierarchy(toHierarchy(data.nodes, data.edges));
+  const tH = Math.max(H - 40, hier.descendants().length * 36);
+  const tW = Math.max(W - 120, 700);
+
+  d3.tree().size([tH, tW - 180])(hier);
+
+  const g = svg.append('g');
+
+  // Zoom
+  const zoom = d3.zoom().scaleExtent([0.25, 2.5])
+    .on('zoom', e => g.attr('transform', e.transform));
+  svg.call(zoom);
+  svg.call(zoom.transform, d3.zoomIdentity.translate(50, (H - tH) / 2));
+
+  // Links
+  g.selectAll('.link')
+    .data(hier.links())
+    .join('path')
+    .attr('class', 'link')
+    .attr('d', d3.linkHorizontal().x(d => d.y).y(d => d.x));
+
+  // Nodes
+  const node = g.selectAll('.node')
+    .data(hier.descendants())
+    .join('g')
+    .attr('class', 'node')
+    .attr('transform', d => `translate(${d.y},${d.x})`)
+    .on('click', (_, d) => selectNode(d.data));
+
+  node.append('circle')
+    .attr('r', d => RADII[d.data.type] ?? 10)
+    .attr('fill', d => COLORS[d.data.type] ?? '#999')
+    .attr('stroke', d => d3.color(COLORS[d.data.type] ?? '#999').darker(0.6));
+
+  // Label background (white halo for readability)
+  node.append('text')
+    .attr('dy', '0.32em')
+    .attr('x', d => (RADII[d.data.type] ?? 10) + 7)
+    .text(d => d.data.label)
+    .attr('stroke', 'white')
+    .attr('stroke-width', 3)
+    .attr('fill', 'white');
+
+  node.append('text')
+    .attr('dy', '0.32em')
+    .attr('x', d => (RADII[d.data.type] ?? 10) + 7)
+    .text(d => d.data.label)
+    .attr('fill', '#24292f');
+}
+
+// ─── Node detail ──────────────────────────────────────────────────────────────
+function selectNode(data) {
+  d3.selectAll('.node').classed('selected', d => d.data.id === data.id);
+  selectedNode = data;
+
+  document.getElementById('detail-title').textContent = data.label;
+  const badge = document.getElementById('detail-badge');
+  badge.textContent = data.type;
+  badge.className = `type-badge type-${data.type}`;
+
+  const body = document.getElementById('detail-body');
+  body.innerHTML = '<div class="mini-spinner"><div class="spinner" style="width:14px;height:14px;border-width:2px"></div>Loading details…</div>';
+
+  document.getElementById('detail-panel').classList.add('show');
+  loadNodeDetail(data, body);
+}
+
+async function loadNodeDetail(node, container) {
+  try {
+    const raw = await callAI([{ role: 'user', content: detailPrompt(node, userProfile) }]);
+    const d = extractJSON(raw);
+    renderDetail(container, d);
+  } catch (err) {
+    container.innerHTML = `<p style="color:#b71c1c;font-size:12px">Failed: ${err.message}</p>`;
+  }
+}
+
+function renderDetail(container, d) {
+  const sec = (title, html) => `<div class="dsec"><h4>${title}</h4>${html}</div>`;
+  const li = arr => `<ul>${arr.map(i => `<li>${i}</li>`).join('')}</ul>`;
+
+  container.innerHTML = [
+    d.description                ? sec('About',              `<p>${d.description}</p>`) : '',
+    d.responsibilities?.length   ? sec('Responsibilities',    li(d.responsibilities))    : '',
+    d.skills?.length             ? sec('Key Skills',          li(d.skills))              : '',
+    d.progression                ? sec('Career Progression',  `<p>${d.progression}</p>`) : '',
+    d.employers?.length          ? sec('Example Employers',   li(d.employers))           : '',
+  ].join('');
+}
+
+function closeDetail() {
+  document.getElementById('detail-panel').classList.remove('show');
+  d3.selectAll('.node').classed('selected', false);
+  selectedNode = null;
+}
+
+// ─── Chat ─────────────────────────────────────────────────────────────────────
+function toggleChat() {
+  chatOpen = !chatOpen;
+  document.getElementById('chat-panel').classList.toggle('show', chatOpen);
+}
+
+async function sendChat() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  input.value = '';
+  const sendBtn = document.getElementById('chat-send');
+  sendBtn.disabled = true;
+
+  appendMsg('user', msg);
+  chatHistory.push({ role: 'user', content: msg });
+
+  const typingEl = appendMsg('assistant', '…');
+
+  try {
+    const msgs = chatMessages(userProfile, selectedNode, chatHistory, msg);
+    const reply = await callAI(msgs);
+    typingEl.textContent = reply;
+    chatHistory.push({ role: 'assistant', content: reply });
+  } catch (err) {
+    typingEl.textContent = `Error: ${err.message}`;
+  } finally {
+    sendBtn.disabled = false;
+    input.focus();
+  }
+}
+
+function appendMsg(role, text) {
+  const box = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function setLoading(show, text) {
+  document.getElementById('loading').classList.toggle('show', show);
+  if (text) document.getElementById('loading-text').textContent = text;
+}
+
+function setS(text) { document.getElementById('s-status').textContent = text; }
+function showErr(id, msg) { const e = document.getElementById(id); e.textContent = msg; e.classList.add('show'); }
+function hideErr(id) { document.getElementById(id).classList.remove('show'); }
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+initPresets();
+updateStatus();
+
+// Auto-open settings on first load so user picks a provider
+window.addEventListener('load', () => setTimeout(openSettings, 250));
+</script>
+</body>
+</html>
