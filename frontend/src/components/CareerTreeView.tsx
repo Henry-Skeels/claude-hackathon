@@ -1,6 +1,7 @@
 /**
  * CareerTreeView — renders the career tree as an interactive graph.
- * Uses @xyflow/react (React Flow) for node/edge rendering.
+ * Uses @xyflow/react (React Flow) for node/edge rendering and
+ * @dagrejs/dagre for automatic top-down hierarchical layout.
  *
  * Props:
  *   tree        — the CareerTree data (nodes + edges)
@@ -17,8 +18,78 @@ import {
   Controls,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import Dagre from "@dagrejs/dagre";
 
-import type { CareerTree } from "../types";
+import type { CareerTree, NodeType } from "../types";
+import "./CareerTreeView.css";
+
+/* ── Node dimensions per type ─────────────────────────────────────────────── */
+
+const NODE_DIMENSIONS: Record<NodeType, { width: number; height: number }> = {
+  root: { width: 220, height: 60 },
+  domain: { width: 190, height: 50 },
+  role: { width: 170, height: 44 },
+  specialisation: { width: 160, height: 40 },
+};
+
+/* ── Dagre layout helper ──────────────────────────────────────────────────── */
+
+function layoutTree(tree: CareerTree): { nodes: Node[]; edges: Edge[] } {
+  const g = new Dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
+
+  g.setGraph({
+    rankdir: "TB",
+    nodesep: 60,
+    ranksep: 100,
+    marginx: 20,
+    marginy: 20,
+  });
+
+  // Register nodes with their type-specific dimensions
+  for (const n of tree.nodes) {
+    const dim = NODE_DIMENSIONS[n.type] ?? NODE_DIMENSIONS.role;
+    g.setNode(n.id, { width: dim.width, height: dim.height });
+  }
+
+  // Register edges
+  for (const e of tree.edges) {
+    g.setEdge(e.source, e.target);
+  }
+
+  Dagre.layout(g);
+
+  // Build React Flow nodes with dagre-computed positions
+  const nodes: Node[] = tree.nodes.map((n) => {
+    const pos = g.node(n.id);
+    const dim = NODE_DIMENSIONS[n.type] ?? NODE_DIMENSIONS.role;
+    return {
+      id: n.id,
+      data: { label: n.label },
+      position: {
+        x: pos.x - dim.width / 2,
+        y: pos.y - dim.height / 2,
+      },
+      className: `career-node career-node--${n.type}`,
+      style: {
+        width: dim.width,
+        height: dim.height,
+      },
+    };
+  });
+
+  // Build React Flow edges with smoothstep type and animation
+  const edges: Edge[] = tree.edges.map((e) => ({
+    id: `${e.source}-${e.target}`,
+    source: e.source,
+    target: e.target,
+    type: "smoothstep",
+    animated: true,
+  }));
+
+  return { nodes, edges };
+}
+
+/* ── Component ────────────────────────────────────────────────────────────── */
 
 interface Props {
   tree: CareerTree;
@@ -26,33 +97,16 @@ interface Props {
 }
 
 export default function CareerTreeView({ tree, onNodeClick }: Props) {
-  // Convert our CareerTree data model into React Flow nodes/edges
-  const flowNodes: Node[] = useMemo(
-    () =>
-      tree.nodes.map((n, i) => ({
-        id: n.id,
-        data: { label: n.label },
-        position: { x: i * 200, y: tree.edges.filter((e) => e.target === n.id).length === 0 ? 0 : 100 * i },
-        // Positions will be improved with a layout algorithm later
-      })),
-    [tree]
-  );
-
-  const flowEdges: Edge[] = useMemo(
-    () =>
-      tree.edges.map((e) => ({
-        id: `${e.source}-${e.target}`,
-        source: e.source,
-        target: e.target,
-      })),
-    [tree]
+  const { nodes: flowNodes, edges: flowEdges } = useMemo(
+    () => layoutTree(tree),
+    [tree],
   );
 
   const handleNodeClick: NodeMouseHandler = useCallback(
     (_event, node) => {
       onNodeClick(node.id);
     },
-    [onNodeClick]
+    [onNodeClick],
   );
 
   return (

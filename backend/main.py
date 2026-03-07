@@ -1,11 +1,9 @@
 """
 Career Path Explorer — FastAPI backend.
-
-All endpoints are stubbed with correct request/response schemas.
-Each endpoint will be implemented by connecting to the Claude API.
+Routes only — all logic lives in services/.
 """
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from models import (
@@ -18,6 +16,7 @@ from models import (
     SkillGapRequest,
     SkillGapResponse,
 )
+from services import chat_service, node_service, tree_service
 
 app = FastAPI(title="Career Path Explorer API")
 
@@ -30,49 +29,48 @@ app.add_middleware(
 )
 
 
-# ── Health ────────────────────────────────────────────────────────────────────
-
-
 @app.get("/health")
 async def health():
     return {"status": "ok"}
 
 
-# ── Career Tree Generation ───────────────────────────────────────────────────
-
-
 @app.post("/api/generate-tree", response_model=GenerateTreeResponse)
 async def generate_tree(req: GenerateTreeRequest):
     """Generate a career tree from a user profile using Claude."""
-    # TODO: implement Claude API call with career tree generation prompt
-    raise NotImplementedError("generate_tree not yet implemented")
-
-
-# ── Node Details ──────────────────────────────────────────────────────────────
+    try:
+        tree = await tree_service.generate(req.profile)
+        return GenerateTreeResponse(tree=tree)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/api/node-details", response_model=NodeDetailsResponse)
 async def node_details(req: NodeDetailsRequest):
     """Get detailed information about a specific career node."""
-    # TODO: implement Claude API call with node explanation prompt
-    raise NotImplementedError("node_details not yet implemented")
-
-
-# ── Skill Gap Analysis ───────────────────────────────────────────────────────
+    try:
+        details = await node_service.get_node_details(req.node_id, req.profile)
+        return NodeDetailsResponse(details=details)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/api/skill-gap", response_model=SkillGapResponse)
 async def skill_gap(req: SkillGapRequest):
     """Compare user skills against a role's requirements."""
-    # TODO: implement Claude API call for skill gap analysis
-    raise NotImplementedError("skill_gap not yet implemented")
-
-
-# ── Chat Assistant ────────────────────────────────────────────────────────────
+    try:
+        gap = await node_service.get_skill_gap(req.node_id, req.profile)
+        return SkillGapResponse(gap=gap)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat(req: ChatRequest):
     """Conversational career assistant powered by Claude."""
-    # TODO: implement Claude API call with conversational prompt
-    raise NotImplementedError("chat not yet implemented")
+    try:
+        reply = await chat_service.chat(
+            req.message, req.profile, req.current_node_id, req.history
+        )
+        return ChatResponse(reply=reply)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
