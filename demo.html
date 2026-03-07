@@ -1150,6 +1150,8 @@ async function callClaude(messages) {
     e.status = res.status;
     throw e;
   }
+  const data = await res.json();
+  return data.content?.[0]?.text ?? '';
 }
 
 async function retryWithBackoff(fn, label) {
