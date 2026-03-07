@@ -1087,8 +1087,8 @@ async function callOllama(messages) {
 
 async function callClaude(messages) {
   if (!cfg.claude.key) throw new Error('Claude API key not set. Open Settings to add it.');
-  const MAX_RETRIES = 3;
-  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+  const DELAYS = [3000, 8000, 15000]; // ms to wait between attempts (covers both 429 and 529)
+  for (let attempt = 0; attempt <= DELAYS.length; attempt++) {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
@@ -1097,10 +1097,15 @@ async function callClaude(messages) {
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true',
       },
-      body: JSON.stringify({ model: cfg.claude.model, max_tokens: 2048, messages }),
+      body: JSON.stringify({ model: cfg.claude.model, max_tokens: 1024, messages }),
     });
-    if (res.status === 529 && attempt < MAX_RETRIES - 1) {
-      await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
+    const retryable = res.status === 529 || res.status === 429;
+    if (retryable && attempt < DELAYS.length) {
+      const wait = DELAYS[attempt];
+      const msg = `API busy — retrying in ${wait / 1000}s (attempt ${attempt + 1}/${DELAYS.length + 1})…`;
+      setS(msg);
+      setLoading(true, msg);
+      await new Promise(r => setTimeout(r, wait));
       continue;
     }
     if (!res.ok) {
