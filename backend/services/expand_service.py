@@ -40,7 +40,8 @@ Rules:
 
 
 def _build_user_prompt(
-    node_id: str, node_label: str, node_type: str, profile: UserProfile
+    node_id: str, node_label: str, node_type: str, profile: UserProfile,
+    existing_child_ids: list[str] = [],
 ) -> str:
     parts = [
         f"Parent node ID: {node_id}",
@@ -57,20 +58,26 @@ def _build_user_prompt(
     if profile.priorities:
         parts.append(f"Priorities: {', '.join(profile.priorities)}")
     parts.append("")
-    parts.append(
-        f"Generate 3-5 child nodes branching from '{node_label}' (ID: {node_id}). "
-        "Remember: all child IDs must start with the prefix '{node_id}__'.".replace(
-            "{node_id}", node_id
+    if existing_child_ids:
+        parts.append(f"Already generated child IDs (DO NOT repeat): {', '.join(existing_child_ids)}")
+        parts.append(
+            f"Generate EXACTLY 3 ADDITIONAL child nodes branching from '{node_label}' (ID: {node_id}), "
+            f"distinct from the ones listed above. All child IDs must start with '{node_id}__'."
         )
-    )
+    else:
+        parts.append(
+            f"Generate EXACTLY 4 child nodes branching from '{node_label}' (ID: {node_id}). "
+            f"All child IDs must start with '{node_id}__'."
+        )
     return "\n".join(parts)
 
 
 async def expand(
-    node_id: str, node_label: str, node_type: str, profile: UserProfile
+    node_id: str, node_label: str, node_type: str, profile: UserProfile,
+    existing_child_ids: list[str] = [],
 ) -> ExpandNodeResponse:
     """Generate deeper branches from a given parent node."""
-    user_prompt = _build_user_prompt(node_id, node_label, node_type, profile)
+    user_prompt = _build_user_prompt(node_id, node_label, node_type, profile, existing_child_ids)
     raw = await send_message(SYSTEM_PROMPT, user_prompt, json_mode=True)
 
     import json

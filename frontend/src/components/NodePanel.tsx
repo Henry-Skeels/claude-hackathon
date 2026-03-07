@@ -12,9 +12,12 @@ interface Props {
   onExpand?: () => void;
   expanding?: boolean;
   expanded?: boolean;
+  onExpandMore?: () => void;
+  expandingMore?: boolean;
+  childCount?: number;
 }
 
-export default function NodePanel({ details, loading, onExpand, expanding, expanded }: Props) {
+export default function NodePanel({ details, loading, onExpand, expanding, expanded, onExpandMore, expandingMore, childCount }: Props) {
   if (loading) return <div className="node-panel">Loading details…</div>;
   if (!details) return <div className="node-panel">Click a node to see details.</div>;
 
@@ -69,7 +72,33 @@ export default function NodePanel({ details, loading, onExpand, expanding, expan
             transition: "all 0.2s",
           }}
         >
-          {expanding ? "Exploring…" : expanded ? "Explored" : "Explore Further"}
+          {expanding ? "Exploring…" : expanded ? "Explored ✓" : "Explore Further"}
+        </button>
+      )}
+
+      {expanded && onExpand && (
+        <button
+          onClick={childCount !== undefined && childCount < 10 ? onExpandMore : undefined}
+          disabled={expandingMore || childCount === undefined || childCount >= 10}
+          style={{
+            width: "100%",
+            marginTop: 6,
+            padding: "8px 14px",
+            border: "none",
+            borderRadius: 8,
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: expandingMore || !childCount || childCount >= 10 ? "default" : "pointer",
+            background: childCount !== undefined && childCount >= 10 ? "#f5f5f5" : expandingMore ? "#eef2ff" : "#f0f4ff",
+            color: childCount !== undefined && childCount >= 10 ? "#999" : expandingMore ? "#6366f1" : "#2563eb",
+            transition: "all 0.2s",
+          }}
+        >
+          {expandingMore
+            ? "Generating…"
+            : childCount !== undefined && childCount >= 10
+            ? "Max options reached (10)"
+            : `Generate More Options (${childCount ?? 0}/10)`}
         </button>
       )}
     </div>

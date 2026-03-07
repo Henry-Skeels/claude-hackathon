@@ -83,7 +83,7 @@ async def expand_node(req: ExpandNodeRequest):
     """Generate deeper career branches and study opportunities from a node."""
     try:
         result = await expand_service.expand(
-            req.node_id, req.node_label, req.node_type, req.profile
+            req.node_id, req.node_label, req.node_type, req.profile, req.existing_child_ids
         )
         return result
     except Exception as e:

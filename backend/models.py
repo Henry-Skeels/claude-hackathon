@@ -116,6 +116,7 @@ class ExpandNodeRequest(BaseModel):
     node_label: str
     node_type: str  # "domain" | "role" | "specialisation"
     profile: UserProfile
+    existing_child_ids: list[str] = []
 
 
 class ExpandNodeResponse(BaseModel):

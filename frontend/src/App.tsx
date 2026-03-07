@@ -150,9 +150,17 @@ function App() {
             <NodePanel
               details={selectedNodeId ? detailsCache[selectedNodeId] ?? null : null}
               loading={detailsLoading}
-              onExpand={selectedNodeId ? () => handleExpandNode(selectedNodeId) : undefined}
+              onExpand={(() => {
+                if (!selectedNodeId) return undefined;
+                const n = tree.nodes.find((n: import("./types").CareerNode) => n.id === selectedNodeId);
+                if (!n || n.type === "root" || n.type === "specialisation") return undefined;
+                return () => handleExpandNode(selectedNodeId);
+              })()}
               expanding={selectedNodeId === expandingNodeId}
               expanded={selectedNodeId ? expandedNodeIds.has(selectedNodeId) : false}
+              onExpandMore={selectedNodeId ? () => handleExpandMoreNode(selectedNodeId) : undefined}
+              expandingMore={selectedNodeId === expandingMoreNodeId}
+              childCount={selectedNodeId ? tree.edges.filter((e: import("./types").CareerEdge) => e.source === selectedNodeId).length : undefined}
             />
             <SkillGapPanel gap={selectedNodeId ? gapCache[selectedNodeId] ?? null : null} loading={skillGapLoading} />
             {profile && (
