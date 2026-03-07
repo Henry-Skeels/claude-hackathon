@@ -9,6 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from models import (
     ChatRequest,
     ChatResponse,
+    ExpandNodeRequest,
+    ExpandNodeResponse,
     GenerateTreeRequest,
     GenerateTreeResponse,
     NodeDetailsRequest,
@@ -16,7 +18,7 @@ from models import (
     SkillGapRequest,
     SkillGapResponse,
 )
-from services import chat_service, node_service, tree_service
+from services import chat_service, expand_service, node_service, tree_service
 
 app = FastAPI(title="Career Path Explorer API")
 
@@ -72,5 +74,17 @@ async def chat(req: ChatRequest):
             req.message, req.profile, req.current_node_id, req.history
         )
         return ChatResponse(reply=reply)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/expand-node", response_model=ExpandNodeResponse)
+async def expand_node(req: ExpandNodeRequest):
+    """Generate deeper career branches and study opportunities from a node."""
+    try:
+        result = await expand_service.expand(
+            req.node_id, req.node_label, req.node_type, req.profile, req.existing_child_ids
+        )
+        return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

@@ -24,15 +24,14 @@ A tree-based exploration system addresses these problems by presenting career op
 ## 3. Target Users
 
 ### Primary
+- **High school students** considering study paths and wanting to understand where different degrees can lead.
 
-- **University students** exploring career options — particularly those in their first or second year who have not yet committed to a specialisation.
 
 ### Secondary
 
 - **Career advisors** looking for a visual tool to support guidance sessions.
 - **Educators** who want to help students connect coursework to real-world career outcomes.
-- **High school students** considering study paths and wanting to understand where different degrees can lead.
-
+- **University students** exploring career options — particularly those in their first or second year who have not yet committed to a specialisation.
 ---
 
 ## 4. Core Concept
@@ -42,6 +41,7 @@ Users create a profile that includes:
 - Degree or field of study
 - Skills (technical and soft)
 - Interests and passions
+- Personal projects
 - Optional career priorities (e.g. creativity, salary, remote work, impact)
 
 The AI uses this profile to generate a **structured career tree** with multiple branches. Each branch represents a career domain, and each node within a branch represents a specific role or specialisation.
@@ -129,6 +129,7 @@ The application follows a three-layer architecture:
 - **Claude API** for all text generation and reasoning tasks.
 - Prompts are constructed server-side using the user profile and current exploration context.
 - Responses are parsed into structured JSON for the tree and into plain text for chat and node details.
+- give the option to use local llm models for demonstration and testing purposes
 
 ### Data Flow
 

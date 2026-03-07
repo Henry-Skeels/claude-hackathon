@@ -35,6 +35,23 @@ const NODE_CONFIG: Record<
   specialisation: { width: 160, height: 40, bg: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", fontSize: 12, fontWeight: 400 },
 };
 
+const FONT_SIZE: Record<NodeType, number> = {
+  root: 16,
+  domain: 14,
+  role: 13,
+  specialisation: 12,
+};
+
+const CHAR_WIDTH_RATIO = 0.6;
+const H_PADDING = 32;
+
+function estimateNodeWidth(label: string, type: NodeType): number {
+  const fontSize = FONT_SIZE[type] ?? 13;
+  const minFromDim = NODE_DIMENSIONS[type].width;
+  const estimated = Math.ceil(label.length * fontSize * CHAR_WIDTH_RATIO) + H_PADDING;
+  return Math.max(minFromDim, estimated);
+}
+
 /* ── Dagre layout helper ──────────────────────────────────────────────────── */
 
 function layoutTree(tree: CareerTree): { nodes: Node[]; edges: Edge[] } {
@@ -50,8 +67,9 @@ function layoutTree(tree: CareerTree): { nodes: Node[]; edges: Edge[] } {
 
   // Register nodes with their type-specific dimensions
   for (const n of tree.nodes) {
-    const cfg = NODE_CONFIG[n.type] ?? NODE_CONFIG.role;
-    g.setNode(n.id, { width: cfg.width, height: cfg.height });
+    const dim = NODE_DIMENSIONS[n.type] ?? NODE_DIMENSIONS.role;
+    const width = estimateNodeWidth(n.label, n.type);
+    g.setNode(n.id, { width, height: dim.height });
   }
 
   // Register edges
@@ -64,30 +82,20 @@ function layoutTree(tree: CareerTree): { nodes: Node[]; edges: Edge[] } {
   // Build React Flow nodes with dagre-computed positions and inline styles
   const nodes: Node[] = tree.nodes.map((n) => {
     const pos = g.node(n.id);
-    const cfg = NODE_CONFIG[n.type] ?? NODE_CONFIG.role;
+    const dim = NODE_DIMENSIONS[n.type] ?? NODE_DIMENSIONS.role;
+    const width = estimateNodeWidth(n.label, n.type);
     return {
       id: n.id,
       data: { label: n.label },
       position: {
-        x: pos.x - cfg.width / 2,
-        y: pos.y - cfg.height / 2,
+        x: pos.x - width / 2,
+        y: pos.y - dim.height / 2,
       },
       className: `career-node career-node--${n.type}`,
       style: {
-        width: cfg.width,
-        height: cfg.height,
-        backgroundColor: cfg.bg,
-        color: cfg.color,
-        border: cfg.border,
-        fontSize: cfg.fontSize,
-        fontWeight: cfg.fontWeight,
-        borderRadius: 8,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        textAlign: "center" as const,
-        padding: "6px 12px",
-        cursor: "pointer",
+        width,
+        height: dim.height,
+        minWidth: dim.width,
       },
     };
   });

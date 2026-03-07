@@ -106,3 +106,19 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     reply: str
+
+
+# ── Node Expansion ────────────────────────────────────────────────────────────
+
+
+class ExpandNodeRequest(BaseModel):
+    node_id: str
+    node_label: str
+    node_type: str  # "domain" | "role" | "specialisation"
+    profile: UserProfile
+    existing_child_ids: list[str] = []
+
+
+class ExpandNodeResponse(BaseModel):
+    nodes: list[CareerNode]
+    edges: list[CareerEdge]

@@ -1,0 +1,2373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Career Path Explorer — Demo</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --surface: #ffffff;
+    --border: #d0d7de;
+    --text: #24292f;
+    --text-muted: #57606a;
+    --primary: #0969da;
+    --primary-hover: #0757b8;
+    --node-root: #0969da;
+    --node-domain: #8250df;
+    --node-role: #1a7f37;
+    --node-spec: #bc4c00;
+    --shadow: 0 1px 3px rgba(27,31,36,0.12), 0 8px 24px rgba(66,74,83,0.12);
+    --radius: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+
+  header h1 { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+
+  .badge {
+    font-size: 10px;
+    background: #ddf4ff;
+    color: #0550ae;
+    border: 1px solid #54aeff40;
+    padding: 1px 7px;
+    border-radius: 20px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+  }
+
+  /* ── Main layout ── */
+  .main { display: flex; flex: 1; overflow: hidden; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 340px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+
+  .section {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    margin-bottom: 4px;
+    margin-top: 10px;
+    color: var(--text);
+  }
+
+  label:first-of-type { margin-top: 0; }
+
+  input[type="text"], textarea, select {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: inherit;
+    background: var(--bg);
+    color: var(--text);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  input[type="text"]:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(9,105,218,0.15);
+    background: white;
+  }
+
+  textarea { resize: vertical; min-height: 52px; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px 12px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    font-family: inherit;
+    line-height: 1;
+  }
+
+  .btn:active { transform: scale(0.97); }
+
+  .btn-primary { background: var(--primary); color: white; width: 100%; margin-top: 12px; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-primary:disabled { background: #8c959f; cursor: not-allowed; transform: none; }
+
+  .btn-ghost {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text-muted);
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+
+  .btn-ghost:hover { background: var(--bg); color: var(--text); }
+
+  /* Presets */
+  .preset-grid { display: flex; flex-direction: column; gap: 5px; }
+
+  .preset-btn {
+    text-align: left;
+    padding: 8px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color 0.15s, background 0.15s;
+    color: var(--text);
+  }
+
+  .preset-btn:hover { border-color: var(--primary); background: #ddf4ff40; }
+  .preset-btn.active { border-color: var(--primary); background: #ddf4ff; color: var(--primary); }
+  .preset-btn.active .pdesc { color: var(--primary); opacity: 0.75; }
+  .preset-btn .pname { font-size: 12px; font-weight: 500; display: block; }
+  .preset-btn .pdesc { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+
+  .preset-grid-inner { display: flex; flex-direction: column; gap: 4px; }
+  #preset-grid .collapse-header { padding: 7px 0; letter-spacing: 0.3px; }
+  #preset-grid .collapse-section:last-child { border-bottom: none; }
+
+  /* ── Tree area ── */
+  .tree-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+
+  #tree-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 60% 40%, #eef2ff 0%, var(--bg) 65%);
+  }
+
+  #tree-svg { width: 100%; height: 100%; cursor: grab; }
+  #tree-svg:active { cursor: grabbing; }
+
+  .empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    gap: 10px;
+    pointer-events: none;
+  }
+
+  .empty-icon { font-size: 44px; opacity: 0.35; }
+  .empty-state p { font-size: 14px; opacity: 0.6; }
+  .empty-hint { font-size: 12px; opacity: 0.45; }
+
+  /* Loading */
+  .loading-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(246,248,250,0.88);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    z-index: 20;
+    backdrop-filter: blur(3px);
+  }
+
+  .loading-overlay.show { display: flex; }
+
+  .spinner {
+    width: 32px; height: 32px;
+    border: 3px solid var(--border);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 13px; color: var(--text-muted); }
+
+  /* ── Detail panel ── */
+  .detail-panel {
+    width: 300px;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: none;
+    flex-direction: column;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+
+  .detail-panel.show { display: flex; }
+
+  .detail-header {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+
+  .detail-header h2 { font-size: 14px; font-weight: 600; line-height: 1.3; }
+
+  .type-badge {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 20px;
+    font-weight: 500;
+    flex-shrink: 0;
+    margin-top: 2px;
+    text-transform: capitalize;
+  }
+
+  .type-root         { background: #ddf4ff; color: #0550ae; }
+  .type-domain       { background: #fbefff; color: #6e40c9; }
+  .type-role         { background: #dafbe1; color: #116329; }
+  .type-specialisation { background: #fff1e5; color: #953800; }
+
+  .skill-item { background: #f8fafc; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; border-left: 3px solid #2563eb; }
+  .skill-name { font-weight: 600; font-size: 13px; color: #1a2233; margin-bottom: 3px; }
+  .skill-why  { font-size: 12px; color: #4a5568; margin-bottom: 4px; }
+  .skill-how  { font-size: 12px; color: #2563eb; font-style: italic; }
+
+  .profile-card { padding: 4px 2px; }
+  .profile-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .profile-card-name { font-size: 15px; font-weight: 700; color: #1a2233; }
+  .profile-card-stage-badge { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 12px; background: #ddf4ff; color: #0550ae; }
+  .profile-section { margin-bottom: 10px; }
+  .profile-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; color: #8a99ae; margin-bottom: 4px; }
+  .profile-value { font-size: 13px; color: #2d3748; line-height: 1.5; }
+  .profile-chip { display: inline-block; background: #f0f4fa; border: 1px solid #e0e7f1; border-radius: 6px; padding: 2px 8px; font-size: 12px; color: #3d5a80; margin: 2px 3px 2px 0; }
+
+  .detail-body { padding: 12px 14px; flex: 1; }
+
+  .dsec { margin-bottom: 14px; }
+  .dsec h4 {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+  }
+
+  .dsec p, .dsec ul { font-size: 12px; line-height: 1.6; color: var(--text); }
+  .dsec ul { padding-left: 14px; }
+  .dsec li { margin-bottom: 3px; }
+
+  .salary-range { font-weight: 600; color: #1a7f37; }
+
+  .fits-you {
+    background: #f0f9ff;
+    border-left: 3px solid var(--primary);
+    padding: 8px 10px;
+    border-radius: 4px;
+    font-style: italic;
+    color: var(--text);
+  }
+
+  .mini-spinner { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); padding: 4px 0; }
+
+  /* ── Collapsible accordion sections ── */
+  .collapse-section { border-bottom: 1px solid var(--border); }
+  .collapse-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 0; cursor: pointer; user-select: none;
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.6px; color: var(--text-muted);
+  }
+  .collapse-header:hover { color: var(--text); }
+  .collapse-arrow { font-size: 14px; transition: transform 0.18s; display: inline-block; line-height: 1; }
+  .collapse-section.open .collapse-arrow { transform: rotate(90deg); }
+  .collapse-body { display: none; padding-bottom: 10px; }
+  .collapse-section.open .collapse-body { display: block; }
+
+  /* ── Resize handles ── */
+  .resize-handle {
+    width: 5px;
+    flex-shrink: 0;
+    cursor: col-resize;
+    background: transparent;
+    transition: background 0.15s;
+    z-index: 5;
+    position: relative;
+  }
+  .resize-handle:hover, .resize-handle.dragging { background: var(--primary); opacity: 0.35; }
+  .resize-handle-left { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+  .detail-panel { position: relative; }
+
+  /* D3 nodes */
+  .link { fill: none; stroke: #c8d3e0; stroke-width: 1.5; }
+
+  .node rect {
+    cursor: pointer;
+    stroke-width: 1.5;
+    transition: filter 0.2s;
+    filter: drop-shadow(0 1px 3px rgba(0,0,0,0.15));
+  }
+
+  .node rect:hover { filter: drop-shadow(0 3px 8px rgba(0,0,0,0.25)); }
+  .node.selected rect { stroke-width: 2.5; filter: drop-shadow(0 0 10px rgba(9,105,218,0.5)); }
+  .node text { font-size: 11px; font-family: inherit; pointer-events: none; user-select: none; }
+
+  /* Legend */
+  .legend {
+    position: absolute; top: 10px; right: 10px;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11px;
+    pointer-events: none;
+    display: none;
+    backdrop-filter: blur(4px);
+  }
+
+  .legend.show { display: block; }
+  .legend-item { display: flex; align-items: center; gap: 6px; color: var(--text-muted); margin-bottom: 4px; }
+  .legend-item:last-child { margin-bottom: 0; }
+  .ldot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── Status bar ── */
+  .statusbar {
+    padding: 5px 16px;
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+    display: flex;
+    gap: 16px;
+  }
+
+  .statusbar span { color: var(--text); font-weight: 500; }
+
+  /* Error */
+  .error-msg {
+    background: #fff8f8;
+    border: 1px solid #ffcdd2;
+    color: #b71c1c;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    margin-top: 8px;
+    display: none;
+  }
+
+  .error-msg.show { display: block; }
+
+  /* ── Sidebar tabs ── */
+  .sidebar-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .sidebar-tab {
+    flex: 1;
+    padding: 10px 0;
+    font-size: 12px;
+    font-weight: 500;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-family: inherit;
+    transition: color 0.15s, border-color 0.15s;
+    margin-bottom: -1px;
+  }
+  .sidebar-tab:hover { color: var(--text); }
+  .sidebar-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+  .sidebar-pane { display: flex; flex-direction: column; overflow-y: auto; flex: 1; }
+
+  /* ── Chat pane (inside sidebar) ── */
+  .sidebar-chat-pane {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .msg {
+    max-width: 88%;
+    padding: 7px 11px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+  }
+
+  .msg.user { background: var(--primary); color: white; align-self: flex-end; border-bottom-right-radius: 3px; }
+  .msg.assistant { background: var(--bg); border: 1px solid var(--border); align-self: flex-start; border-bottom-left-radius: 3px; }
+
+  .chat-input-row {
+    padding: 8px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .chat-input-row input {
+    flex: 1;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    font-size: 12px;
+    font-family: inherit;
+    background: var(--bg);
+  }
+
+  .chat-input-row input:focus { outline: none; border-color: var(--primary); background: white; }
+
+  .chat-send-btn {
+    padding: 7px 12px;
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 18px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 500;
+  }
+
+  .chat-send-btn:hover { background: var(--primary-hover); }
+  .chat-send-btn:disabled { background: #8c959f; cursor: not-allowed; }
+
+  /* ── Settings modal ── */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(27,31,36,0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+  }
+
+  .overlay.show { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 20px 22px;
+    width: 400px;
+    box-shadow: 0 16px 48px rgba(27,31,36,0.24);
+    border: 1px solid var(--border);
+  }
+
+  .modal h2 { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+
+  .tab {
+    padding: 7px 12px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    color: var(--text-muted);
+    font-family: inherit;
+    transition: color 0.15s;
+  }
+
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .note {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 10px;
+    line-height: 1.5;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+
+  code {
+    font-family: 'SFMono-Regular', Consolas, monospace;
+    font-size: 10.5px;
+    background: #eef2ff;
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #4f46e5;
+  }
+
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .modal-footer .btn { width: auto; margin-top: 0; }
+
+  /* ── CV upload zone ── */
+  .upload-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: 6px;
+    padding: 10px 8px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    background: var(--bg);
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--primary);
+    background: #ddf4ff30;
+    color: var(--primary);
+  }
+  .upload-zone.has-file { border-color: #1a7f37; color: #116329; background: #dafbe180; }
+
+  /* ── URL rows ── */
+  .url-row { display: flex; gap: 4px; margin-bottom: 4px; }
+  .url-row input { flex: 1; font-size: 11px; padding: 5px 8px; }
+  .url-row .rm-btn {
+    padding: 5px 7px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    cursor: pointer;
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1;
+    font-family: inherit;
+  }
+  .url-row .rm-btn:hover { background: #fff8f8; border-color: #ffcdd2; color: #b71c1c; }
+  .add-url-btn { font-size: 11px; padding: 4px 8px; margin-top: 2px; width: 100%; }
+
+  /* ── Chip selector ── */
+  .chip-section-label {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin: 7px 0 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .chip-group { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip {
+    font-size: 11px;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--bg);
+    cursor: pointer;
+    color: var(--text-muted);
+    transition: all 0.12s;
+    user-select: none;
+    line-height: 1.4;
+  }
+  .chip:hover { border-color: var(--primary); color: var(--primary); background: #ddf4ff40; }
+  .chip.selected { background: var(--primary); border-color: var(--primary); color: white; }
+
+  /* ── Tag input ── */
+  .tag-box {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 5px 7px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    min-height: 32px;
+    margin-top: 5px;
+    cursor: text;
+  }
+  .tag-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(9,105,218,0.15); background: white; }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #eef2ff;
+    color: #4f46e5;
+    border: 1px solid #c7d2fe;
+    border-radius: 20px;
+    padding: 1px 8px;
+    font-size: 11px;
+  }
+  .tag .tag-rm { cursor: pointer; font-size: 10px; opacity: 0.6; line-height: 1; padding: 0 1px; }
+  .tag .tag-rm:hover { opacity: 1; }
+  .tag-input {
+    border: none !important;
+    background: transparent !important;
+    outline: none !important;
+    box-shadow: none !important;
+    font-size: 11px;
+    flex: 1;
+    min-width: 80px;
+    padding: 1px 2px !important;
+    width: auto;
+  }
+
+  /* ── Avoid chips (red variant) ── */
+  .chip[data-avoid]:hover { border-color: #b91c1c; color: #b91c1c; background: #fee2e240; }
+  .chip[data-avoid].selected { background: #b91c1c; border-color: #b91c1c; color: white; }
+
+  /* ── Conversational profile box ── */
+  .convo-textarea {
+    width: 100%;
+    min-height: 70px;
+    resize: vertical;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: inherit;
+    background: var(--bg);
+    color: var(--text);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .convo-textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(9,105,218,0.15);
+    background: white;
+  }
+  .convo-result {
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 1.65;
+    color: #14532d;
+    display: none;
+    white-space: pre-wrap;
+  }
+  .convo-result.show { display: block; }
+  .convo-result-title {
+    font-weight: 600;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #166534;
+    margin-bottom: 5px;
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <h1>🌳 Pathfinder - Find your Future <span class="badge">DEMO</span></h1>
+  <button class="btn btn-ghost" onclick="openSettings()">⚙ Settings</button>
+</header>
+
+<div class="main">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-tabs">
+      <button class="sidebar-tab active" id="stab-profile" onclick="switchSidebarTab('profile')">✎ Profile</button>
+      <button class="sidebar-tab" id="stab-chat" onclick="switchSidebarTab('chat')">💬 Clarence</button>
+    </div>
+
+    <div id="spane-profile" class="sidebar-pane">
+    <div class="section">
+
+      <div class="collapse-section open" id="cs-stage">
+        <div class="collapse-header" onclick="toggleSection('cs-stage')">Stage in Life <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <div class="chip-group" id="chips-stage"></div>
+        </div>
+      </div>
+
+      <div class="collapse-section open" id="cs-degree">
+        <div class="collapse-header" onclick="toggleSection('cs-degree')">Degree / Field of Study <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <input type="text" id="degree" placeholder="e.g. Computer Science, Mechanical Engineering" style="margin-top:4px" />
+        </div>
+      </div>
+
+      <div class="collapse-section" id="cs-cv">
+        <div class="collapse-header" onclick="toggleSection('cs-cv')">CV / Resume <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <div class="upload-zone" id="cv-zone"
+            onclick="document.getElementById('cv-file').click()"
+            ondragover="event.preventDefault();this.classList.add('drag-over')"
+            ondragleave="this.classList.remove('drag-over')"
+            ondrop="event.preventDefault();this.classList.remove('drag-over');handleCvDrop(event)">
+            <input type="file" id="cv-file" accept=".txt,.md,.csv,.pdf,.doc,.docx" style="display:none" onchange="handleCvUpload(this.files[0])">
+            <span id="cv-status">📄 Click to upload or drag &amp; drop</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="collapse-section" id="cs-skills">
+        <div class="collapse-header" onclick="toggleSection('cs-skills')">Skills <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <div class="chip-section-label">Technical</div>
+          <div class="chip-group" id="chips-skills-tech"></div>
+          <div class="chip-section-label">Data &amp; ML</div>
+          <div class="chip-group" id="chips-skills-ml"></div>
+          <div class="chip-section-label">Engineering &amp; Design</div>
+          <div class="chip-group" id="chips-skills-eng"></div>
+          <div class="chip-section-label">Business &amp; Soft Skills</div>
+          <div class="chip-group" id="chips-skills-biz"></div>
+          <div class="tag-box" id="tags-skills" onclick="this.querySelector('.tag-input').focus()">
+            <input class="tag-input" type="text" placeholder="Add custom skill…" onkeydown="handleTagInput(event,'skills')">
+          </div>
+        </div>
+      </div>
+
+      <div class="collapse-section" id="cs-interests">
+        <div class="collapse-header" onclick="toggleSection('cs-interests')">Interests <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <div class="chip-section-label">Science &amp; Technology</div>
+          <div class="chip-group" id="chips-interests-tech"></div>
+          <div class="chip-section-label">Business &amp; Society</div>
+          <div class="chip-group" id="chips-interests-biz"></div>
+          <div class="chip-section-label">Creative &amp; Culture</div>
+          <div class="chip-group" id="chips-interests-creative"></div>
+          <div class="tag-box" id="tags-interests" onclick="this.querySelector('.tag-input').focus()">
+            <input class="tag-input" type="text" placeholder="Add custom interest…" onkeydown="handleTagInput(event,'interests')">
+          </div>
+        </div>
+      </div>
+
+      <div class="collapse-section" id="cs-priorities">
+        <div class="collapse-header" onclick="toggleSection('cs-priorities')">Priorities <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <div class="chip-section-label">Compensation</div>
+          <div class="chip-group" id="chips-priorities-comp"></div>
+          <div class="chip-section-label">Career Growth</div>
+          <div class="chip-group" id="chips-priorities-career"></div>
+          <div class="chip-section-label">Work Life</div>
+          <div class="chip-group" id="chips-priorities-work"></div>
+          <div class="chip-section-label">Mission</div>
+          <div class="chip-group" id="chips-priorities-mission"></div>
+          <div class="tag-box" id="tags-priorities" onclick="this.querySelector('.tag-input').focus()">
+            <input class="tag-input" type="text" placeholder="Add custom priority…" onkeydown="handleTagInput(event,'priorities')">
+          </div>
+        </div>
+      </div>
+
+      <div class="collapse-section" id="cs-avoid">
+        <div class="collapse-header" onclick="toggleSection('cs-avoid')">Sectors to Avoid <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <div class="chip-group" id="chips-avoid"></div>
+        </div>
+      </div>
+
+      <div class="collapse-section" id="cs-about">
+        <div class="collapse-header" onclick="toggleSection('cs-about')">Tell us more <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <textarea class="convo-textarea" id="convo-input" placeholder="Tell me a bit more about yourself! What sort of person are you, is there anything extra you can add to help me discover career options for you?"></textarea>
+        </div>
+      </div>
+
+      <div id="gen-error" class="error-msg" style="margin-top:10px"></div>
+
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn btn-primary" id="gen-btn" onclick="generateTree()" style="flex:1">
+          ▶ Generate Career Tree
+        </button>
+        <button class="btn" onclick="resetProfile()" title="Clear all fields" style="flex-shrink:0;background:#e16b16;color:white;border-color:#e16b16;">
+          ↺ Reset
+        </button>
+      </div>
+
+      <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+        <div class="section-title" style="margin-bottom:8px">Quick Presets</div>
+        <div class="preset-grid" id="preset-grid"></div>
+      </div>
+    </div>
+    </div><!-- /spane-profile -->
+
+    <div id="spane-chat" class="sidebar-chat-pane" style="display:none">
+      <div class="chat-messages" id="chat-messages">
+        <div class="msg assistant">Hi! Generate your career tree first, then ask me anything.</div>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="chat-input" placeholder="Ask Clarence anything…" onkeydown="if(event.key==='Enter')sendChat()" />
+        <button class="chat-send-btn" id="chat-send" onclick="sendChat()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar resize handle -->
+  <div class="resize-handle" id="sidebar-handle" title="Drag to resize"></div>
+
+  <!-- Tree -->
+  <div class="tree-area">
+    <div id="tree-container">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">🌳</div>
+        <p>Fill in your profile and click Generate</p>
+        <p class="empty-hint">Open Settings first to configure your AI provider</p>
+      </div>
+
+      <div class="loading-overlay" id="loading">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loading-text">Generating your career tree…</div>
+      </div>
+
+      <svg id="tree-svg"></svg>
+
+      <div class="legend" id="legend">
+        <div class="legend-item"><div class="ldot" style="background:#0969da"></div><span id="leg-root">You</span></div>
+        <div class="legend-item"><div class="ldot" style="background:#8250df"></div><span id="leg-domain">Domain</span></div>
+        <div class="legend-item"><div class="ldot" style="background:#1a7f37"></div><span id="leg-role">Role</span></div>
+        <div class="legend-item"><div class="ldot" style="background:#bc4c00"></div><span id="leg-spec">Specialisation</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail panel -->
+  <div class="detail-panel" id="detail-panel">
+    <div class="resize-handle resize-handle-left" id="detail-handle" title="Drag to resize"></div>
+    <div class="detail-header">
+      <div>
+        <h2 id="detail-title"></h2>
+        <span class="type-badge" id="detail-badge"></span>
+      </div>
+      <button class="btn btn-ghost" onclick="closeDetail()" style="padding:3px 7px;font-size:11px">✕</button>
+    </div>
+    <div class="detail-body" id="detail-body">
+      <div class="mini-spinner">
+        <div class="spinner" style="width:14px;height:14px;border-width:2px"></div>
+        Loading details…
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Status bar -->
+<div class="statusbar">
+  <div>Provider: <span id="s-provider">Not configured</span></div>
+  <div>Status: <span id="s-status">Idle</span></div>
+</div>
+
+<!-- Settings modal -->
+<div class="overlay" id="settings-overlay" onclick="if(event.target===this)closeSettings()">
+  <div class="modal">
+    <h2>⚙ AI Provider Settings</h2>
+
+    <div class="tabs">
+      <button class="tab active" id="tab-ollama-btn" onclick="switchTab('ollama')">🦙 Ollama (Local)</button>
+      <button class="tab" id="tab-claude-btn" onclick="switchTab('claude')">☁ Claude API</button>
+    </div>
+
+    <div class="tab-pane active" id="pane-ollama">
+      <label>Ollama Base URL</label>
+      <input type="text" id="cfg-ollama-url" value="http://localhost:11434" />
+      <label>Model</label>
+      <input type="text" id="cfg-ollama-model" placeholder="e.g. llama3.2, mistral, qwen2.5" />
+      <div class="note">
+        Make sure Ollama is running. Pull a model first:<br>
+        <code>ollama pull llama3.2</code>
+      </div>
+    </div>
+
+    <div class="tab-pane" id="pane-claude">
+      <label>API Key</label>
+      <input type="text" id="cfg-claude-key" placeholder="sk-ant-api03-…" />
+      <label>Model</label>
+      <select id="cfg-claude-model">
+        <option value="claude-sonnet-4-6">Claude Sonnet 4.6 (recommended)</option>
+        <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5 (faster)</option>
+        <option value="claude-opus-4-6">Claude Opus 4.6 (most capable)</option>
+      </select>
+      <div class="note">
+        ⚠ For local/demo use only. Your key is stored in memory and only sent directly to the Anthropic API.
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeSettings()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSettings()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Skills to Develop modal -->
+<div class="overlay" id="skills-overlay" onclick="if(event.target===this)closeSkillsModal()">
+  <div class="modal" style="width:480px;max-height:80vh;overflow-y:auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <h2 id="skills-modal-title" style="margin:0;font-size:15px">Skills to Develop</h2>
+      <button class="btn btn-ghost" onclick="closeSkillsModal()" style="padding:3px 7px;font-size:11px">✕</button>
+    </div>
+    <div id="skills-modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+const cfg = {
+  provider: 'ollama',
+  ollama: { url: 'http://localhost:11434', model: 'llama3.2' },
+  claude: { key: '', model: 'claude-sonnet-4-6' },
+};
+
+let treeData = null;
+let userProfile = null;
+let selectedNode = null;
+let expandedNodes = new Set();
+const nodeDetailCache = {};
+const skillsCache = {};
+let chatHistory = [];
+let activeTab = 'ollama';
+let cvText = '';
+let cvFilename = '';
+let urlCount = 0;
+
+const SKILL_CHIPS = {
+  'chips-skills-tech': ['Python','JavaScript','TypeScript','SQL','Java','R','C++','Go','Swift','Rust'],
+  'chips-skills-ml':   ['Machine Learning','Data Analysis','Statistics','Deep Learning','NLP','Computer Vision'],
+  'chips-skills-eng':  ['CAD','MATLAB','Robotics','Embedded Systems','3D Printing','Systems Design'],
+  'chips-skills-biz':  ['Excel','Financial Modelling','Project Management','Leadership','Communication','Research'],
+};
+
+const INTEREST_CHIPS = {
+  'chips-interests-tech':    ['AI / ML','Cybersecurity','Robotics','Biotech','Space Tech','Climate Tech','Blockchain','Game Dev'],
+  'chips-interests-biz':     ['Entrepreneurship','Finance','Consulting','Marketing','Policy','Education','Healthcare','Non-profit'],
+  'chips-interests-creative':['UX Design','Writing','Film & Media','Music','Visual Art','Architecture'],
+};
+
+const PRIORITY_CHIPS = {
+  'chips-priorities-comp':   ['High salary','Equity / stock','Job security','Good benefits'],
+  'chips-priorities-career': ['Rapid progression','Learning & growth','Mentorship','Prestige'],
+  'chips-priorities-work':   ['Remote work','Flexible hours','Work-life balance','Autonomy'],
+  'chips-priorities-mission':['Social impact','Innovation','Global reach','Creative work'],
+};
+
+// Extra chips with special behaviour configs
+const EXTRA_CHIP_GROUPS = {
+  'chips-stage': {
+    chips: ['GCSE','A-Level','1st Year','2nd Year','3rd Year','Postgrad','PhD','Working'],
+    singleSelect: true,
+  },
+  'chips-workstyle': {
+    chips: ['Remote','Hybrid','On-site','Team-oriented','Solo / independent','Fast-paced','Steady pace','Highly structured','Creative freedom'],
+  },
+  'chips-values': {
+    chips: ['Salary','Prestige','Autonomy','Social impact','Innovation','Job security','Creativity','Work-life balance','International'],
+  },
+  'chips-avoid': {
+    chips: ['Finance / Banking','Defence','Oil & Gas','Pharma / Biotech','Consulting','Government','Retail','Gaming'],
+    avoid: true,
+  },
+};
+
+// ─── Presets ─────────────────────────────────────────────────────────────────
+const PRESET_GROUPS = [
+  {
+    id: 'pg-gcse', group: 'GCSE',
+    presets: [
+      { name: 'Science Focus', desc: 'Maths, physics & biology', stage: 'GCSE',
+        p: { degree: 'GCSE Sciences', skills: 'problem solving, numeracy, lab work', interests: 'science, technology, environment', priorities: 'good grades, university options' } },
+      { name: 'Creative Arts', desc: 'Art, design & media', stage: 'GCSE',
+        p: { degree: 'GCSE Art & Design', skills: 'drawing, digital tools, creativity', interests: 'art, design, media, film', priorities: 'creativity, self-expression' } },
+      { name: 'Humanities', desc: 'History, English & social studies', stage: 'GCSE',
+        p: { degree: 'GCSE Humanities', skills: 'essay writing, critical thinking, research', interests: 'history, literature, society, culture', priorities: 'meaningful work, communication skills' } },
+      { name: 'Business & Computing', desc: 'Tech & enterprise', stage: 'GCSE',
+        p: { degree: 'GCSE Business & Computing', skills: 'computing, spreadsheets, teamwork', interests: 'entrepreneurship, technology, startups', priorities: 'career prospects, earning potential' } },
+    ]
+  },
+  {
+    id: 'pg-alevel', group: 'A-Level',
+    presets: [
+      { name: 'STEM Track', desc: 'Maths, physics & chemistry', stage: 'A-Level',
+        p: { degree: 'A-Level Maths, Physics, Chemistry', skills: 'analytical thinking, problem solving, lab work', interests: 'engineering, science, technology', priorities: 'university entry, technical depth' } },
+      { name: 'Social Sciences', desc: 'Psychology, sociology & economics', stage: 'A-Level',
+        p: { degree: 'A-Level Psychology, Sociology, Economics', skills: 'research, statistics, critical analysis', interests: 'human behaviour, society, economics', priorities: 'understanding people, social impact' } },
+      { name: 'Arts & Humanities', desc: 'English, history & languages', stage: 'A-Level',
+        p: { degree: 'A-Level English, History, Languages', skills: 'essay writing, analysis, communication', interests: 'literature, history, languages, culture', priorities: 'creativity, academic achievement' } },
+      { name: 'Business & Economics', desc: 'Economics, business & maths', stage: 'A-Level',
+        p: { degree: 'A-Level Economics, Business, Maths', skills: 'financial literacy, data analysis, presentation', interests: 'business, finance, global markets', priorities: 'career prospects, earning potential' } },
+    ]
+  },
+  {
+    id: 'pg-undergrad', group: 'Undergrad',
+    stages: ['1st Year', '2nd Year', '3rd Year'],
+    presets: [
+      { name: 'Computer Science', desc: 'AI, software & startups',
+        p: { degree: 'Computer Science', skills: 'Python, JavaScript, algorithms, data structures', interests: 'artificial intelligence, open source, startups', priorities: 'innovation, remote work, high salary' } },
+      { name: 'Mech Eng', desc: 'Robotics & sustainability',
+        p: { degree: 'Mechanical Engineering', skills: 'CAD, thermodynamics, MATLAB, FEA', interests: 'robotics, sustainability, manufacturing', priorities: 'career progression, work-life balance' } },
+      { name: 'Electrical Eng', desc: 'Electronics & power systems',
+        p: { degree: 'Electrical Engineering', skills: 'circuit design, FPGA, embedded systems, signal processing', interests: 'electronics, power systems, IoT', priorities: 'job security, technical depth' } },
+      { name: 'Aerospace Eng', desc: 'Space, aviation & defence',
+        p: { degree: 'Aerospace Engineering', skills: 'MATLAB, CFD, structures, propulsion', interests: 'space, aviation, defence', priorities: 'impactful work, high salary' } },
+      { name: 'Medicine', desc: 'Clinical & research pathways',
+        p: { degree: 'Medicine (MBChB)', skills: 'biology, chemistry, communication, empathy', interests: 'healthcare, research, patient care', priorities: 'meaningful work, helping others' } },
+      { name: 'Law', desc: 'Legal practice & advocacy',
+        p: { degree: 'Law (LLB)', skills: 'legal research, argumentation, writing, critical thinking', interests: 'justice, policy, advocacy, corporate law', priorities: 'prestige, career progression, intellectual challenge' } },
+      { name: 'Business / Commerce', desc: 'Finance & global markets',
+        p: { degree: 'Business Administration', skills: 'Excel, financial modelling, leadership, presentation', interests: 'entrepreneurship, finance, global markets', priorities: 'career progression, salary, travel' } },
+      { name: 'Psychology', desc: 'Mental health & behaviour',
+        p: { degree: 'Psychology', skills: 'research methods, statistics, SPSS, communication', interests: 'mental health, behaviour, social impact', priorities: 'meaningful work, work-life balance' } },
+      { name: 'Economics', desc: 'Policy, finance & research',
+        p: { degree: 'Economics', skills: 'econometrics, R, data analysis, modelling', interests: 'financial markets, public policy, research', priorities: 'high salary, intellectual challenge' } },
+      { name: 'Architecture', desc: 'Design, sustainability & urban',
+        p: { degree: 'Architecture (MArch)', skills: 'AutoCAD, Revit, design thinking, sketching', interests: 'urban design, sustainability, heritage', priorities: 'creative work, social impact' } },
+    ]
+  },
+  {
+    id: 'pg-postgrad', group: 'Postgrad',
+    presets: [
+      { name: 'MSc Data Science', desc: 'Machine learning & analytics', stage: 'Postgrad',
+        p: { degree: 'MSc Data Science', skills: 'Python, machine learning, SQL, statistics', interests: 'AI, big data, business intelligence', priorities: 'high salary, tech industry, remote work' } },
+      { name: 'MBA', desc: 'Leadership & strategy', stage: 'Postgrad',
+        p: { degree: 'MBA', skills: 'strategy, leadership, finance, operations', interests: 'entrepreneurship, consulting, general management', priorities: 'career pivot, salary increase, leadership roles' } },
+      { name: 'MSc Engineering', desc: 'Advanced technical specialisation', stage: 'Postgrad',
+        p: { degree: 'MSc Engineering', skills: 'research, simulation, advanced CAD, project management', interests: 'R&D, innovation, sustainability', priorities: 'technical depth, research, industry impact' } },
+      { name: 'MA / MSc Humanities', desc: 'Research & public sector', stage: 'Postgrad',
+        p: { degree: 'MA Humanities', skills: 'research, writing, critical analysis, communication', interests: 'policy, education, culture, publishing', priorities: 'academic career, social impact, creative work' } },
+    ]
+  },
+  {
+    id: 'pg-phd', group: 'PhD',
+    presets: [
+      { name: 'STEM PhD', desc: 'Lab research & innovation', stage: 'PhD',
+        p: { degree: 'PhD STEM', skills: 'experimental design, data analysis, publication, grant writing', interests: 'cutting-edge research, deep specialisation, academia', priorities: 'academic career, research impact, intellectual challenge' } },
+      { name: 'Social Science PhD', desc: 'Policy, behaviour & society', stage: 'PhD',
+        p: { degree: 'PhD Social Sciences', skills: 'qualitative/quantitative research, interviewing, SPSS, writing', interests: 'policy, social change, human behaviour', priorities: 'academic impact, public good, research freedom' } },
+      { name: 'Computer Science PhD', desc: 'AI research & systems', stage: 'PhD',
+        p: { degree: 'PhD Computer Science', skills: 'machine learning, systems programming, research, publication', interests: 'AI safety, distributed systems, programming languages', priorities: 'research, industry collaboration, innovation' } },
+    ]
+  },
+  {
+    id: 'pg-work', group: 'Work',
+    presets: [
+      { name: 'Early Career', desc: '2–5 years experience', stage: 'Working',
+        p: { degree: 'Bachelors degree', skills: 'communication, problem solving, basic technical skills', interests: 'career growth, skill building, networking', priorities: 'progression, learning, salary increase' } },
+      { name: 'Mid Career Pivot', desc: 'Switching field or sector', stage: 'Working',
+        p: { degree: 'Various experience', skills: 'project management, leadership, transferable skills', interests: 'new challenges, different industry, entrepreneurship', priorities: 'fulfilment, work-life balance, new opportunities' } },
+      { name: 'Tech Professional', desc: 'Software & engineering roles', stage: 'Working',
+        p: { degree: 'Computer Science or Engineering', skills: 'software development, cloud, system design, leadership', interests: 'tech startups, product, open source', priorities: 'technical growth, remote work, high salary' } },
+      { name: 'Senior / Executive', desc: 'Leadership & strategy', stage: 'Working',
+        p: { degree: 'Masters or extensive experience', skills: 'executive leadership, strategy, P&L, stakeholder management', interests: 'board roles, consulting, mentoring, social impact', priorities: 'legacy, influence, flexible working' } },
+    ]
+  },
+  // ─── YOUR CUSTOM PROFILE ──────────────────────────────────────────────────
+  // Edit the values below to match your own profile, then click "My Profile"
+  // in the sidebar to load it instantly.
+  {
+    id: 'pg-custom', group: 'Dev',
+    presets: [
+      { name: 'Henry', desc: 'Engineering student',
+        stage: 'Undergrad', // ← change to: 'GCSE' | 'A-Level' | 'Undergrad' | 'Postgrad' | 'PhD' | 'Working'
+        p: {
+          degree: 'Engineering',                           // ← your degree / subjects
+          skills: 'Python, Machine Learning, MATLAB, Data Science, C++',        // ← comma-separated skills
+          interests: 'AI, Deep learning, Research, Software development',              // ← comma-separated interests
+          priorities: 'high salary, innovation, closely related to engineering',  // ← comma-separated priorities
+        }
+      },
+      { name: 'Mat', desc: 'Engineering student',
+        stage: 'Undergrad', // ← change to: 'GCSE' | 'A-Level' | 'Undergrad' | 'Postgrad' | 'PhD' | 'Working'
+        p: {
+          degree: 'Engineering',                           // ← your degree / subjects
+          skills: 'FPGA, C++, Python, Verilog',        // ← comma-separated skills
+          interests: 'FPGA, Research, Software development, Quant finance',              // ← comma-separated interests
+          priorities: 'high salary, innovation',  // ← comma-separated priorities
+        }
+      },
+    ]
+  },
+];
+
+function initPresets() {
+  const container = document.getElementById('preset-grid');
+  container.innerHTML = '';
+
+  PRESET_GROUPS.forEach(group => {
+    const section = document.createElement('div');
+    section.className = 'collapse-section';
+    section.id = group.id;
+
+    const header = document.createElement('div');
+    header.className = 'collapse-header';
+    header.onclick = () => toggleSection(group.id);
+    header.innerHTML = `${group.group} <span class="collapse-arrow">›</span>`;
+
+    const body = document.createElement('div');
+    body.className = 'collapse-body';
+
+    const grid = document.createElement('div');
+    grid.className = 'preset-grid-inner';
+
+    group.presets.forEach(preset => {
+      const btn = document.createElement('button');
+      btn.className = 'preset-btn';
+      btn.innerHTML = `<span class="pname">${preset.name}</span><span class="pdesc">${preset.desc}</span>`;
+      btn.onclick = () => {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('degree').value = preset.p.degree;
+        document.querySelectorAll('.chip.selected').forEach(c => c.classList.remove('selected'));
+        ['skills','interests','priorities'].forEach(ns => {
+          document.getElementById(`tags-${ns}`)?.querySelectorAll('.tag').forEach(t => t.remove());
+        });
+        applyChipsAndTags('skills', preset.p.skills);
+        applyChipsAndTags('interests', preset.p.interests);
+        applyChipsAndTags('priorities', preset.p.priorities);
+        const stage = group.stages
+          ? group.stages[Math.floor(Math.random() * group.stages.length)]
+          : preset.stage;
+        if (stage) {
+          document.querySelectorAll('#chips-stage .chip').forEach(c => {
+            c.classList.toggle('selected', c.dataset.value === stage);
+          });
+        }
+      };
+      grid.appendChild(btn);
+    });
+
+    body.appendChild(grid);
+    section.appendChild(header);
+    section.appendChild(body);
+    container.appendChild(section);
+  });
+}
+
+// ─── Settings modal ───────────────────────────────────────────────────────────
+function openSettings() {
+  document.getElementById('cfg-ollama-url').value = cfg.ollama.url;
+  document.getElementById('cfg-ollama-model').value = cfg.ollama.model;
+  document.getElementById('cfg-claude-key').value = cfg.claude.key;
+  document.getElementById('cfg-claude-model').value = cfg.claude.model;
+  switchTab(cfg.provider);
+  document.getElementById('settings-overlay').classList.add('show');
+}
+
+function closeSettings() {
+  document.getElementById('settings-overlay').classList.remove('show');
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.getElementById('tab-ollama-btn').classList.toggle('active', tab === 'ollama');
+  document.getElementById('tab-claude-btn').classList.toggle('active', tab === 'claude');
+  document.getElementById('pane-ollama').classList.toggle('active', tab === 'ollama');
+  document.getElementById('pane-claude').classList.toggle('active', tab === 'claude');
+}
+
+function saveSettings() {
+  cfg.provider = activeTab;
+  cfg.ollama.url = document.getElementById('cfg-ollama-url').value.trim().replace(/\/$/, '');
+  cfg.ollama.model = document.getElementById('cfg-ollama-model').value.trim();
+  cfg.claude.key = document.getElementById('cfg-claude-key').value.trim();
+  cfg.claude.model = document.getElementById('cfg-claude-model').value;
+  updateStatus();
+  closeSettings();
+}
+
+function updateStatus() {
+  const el = document.getElementById('s-provider');
+  el.textContent = cfg.provider === 'ollama'
+    ? `Ollama — ${cfg.ollama.model || '(no model)'}`
+    : `Claude API — ${cfg.claude.model}`;
+}
+
+// ─── AI calls ─────────────────────────────────────────────────────────────────
+async function callAI(messages) {
+  return cfg.provider === 'ollama' ? callOllama(messages) : callClaude(messages);
+}
+
+async function callOllama(messages) {
+  const res = await fetch(`${cfg.ollama.url}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: cfg.ollama.model, messages, stream: false }),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => res.status);
+    throw new Error(`Ollama error ${res.status}: ${txt}`);
+  }
+  const data = await res.json();
+  return data.message?.content ?? '';
+}
+
+async function callClaude(messages) {
+  if (!cfg.claude.key) throw new Error('Claude API key not set. Open Settings to add it.');
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': cfg.claude.key,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({ model: cfg.claude.model, max_tokens: 1024, messages }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    const e = new Error(err.error?.message ?? `Claude API error ${res.status}`);
+    e.status = res.status;
+    throw e;
+  }
+  const data = await res.json();
+  return data.content?.[0]?.text ?? '';
+}
+
+async function retryWithBackoff(fn, label) {
+  const delays = [2000, 4000, 8000, 16000];
+  for (let i = 0; i <= delays.length; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      const overloaded = err.status === 529 || /overload/i.test(err.message);
+      if (overloaded && i < delays.length) {
+        const secs = delays[i] / 1000;
+        setS(`Overloaded — retrying in ${secs}s…`);
+        const lt = document.getElementById('loading-text');
+        if (lt) lt.textContent = `${label} — API overloaded, retrying in ${secs}s… (attempt ${i + 1}/4)`;
+        await new Promise(r => setTimeout(r, delays[i]));
+      } else {
+        throw err;
+      }
+    }
+  }
+}
+
+// ─── JSON extraction ──────────────────────────────────────────────────────────
+function extractJSON(text) {
+  // Strip markdown fences
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fenced) {
+    try { return JSON.parse(fenced[1].trim()); } catch {}
+  }
+  // Direct parse
+  try { return JSON.parse(text.trim()); } catch {}
+  // First {...} block
+  const block = text.match(/\{[\s\S]*\}/);
+  if (block) {
+    try { return JSON.parse(block[0]); } catch {}
+  }
+  throw new Error('Could not parse JSON from AI response. Try a larger model or regenerate.');
+}
+
+// ─── Prompts ──────────────────────────────────────────────────────────────────
+function stageInstructions(stage, degree) {
+  const d = degree || 'their chosen field';
+  switch (stage) {
+    case 'GCSE':
+      return `TREE STRUCTURE — this student is at GCSE level. Build a 4-level tree:
+- Root: YOU
+- Level 1 (type "domain"): 3–4 A-Level subject groupings that suit their interests (e.g. "Sciences & Maths", "Humanities", "Creative Arts", "Business & Economics")
+- Level 2 (type "role"): 2–3 specific A-Level subjects per grouping (e.g. "Biology", "Chemistry", "Physics")
+- Level 3 (type "specialisation"): 1–2 university degree options those subjects lead to (e.g. "Medicine", "Biomedical Science")
+Tailor every subject and degree suggestion to their stated interests and skills.`;
+
+    case 'A-Level':
+      return `TREE STRUCTURE — this student is at A-Level. Build a 4-level tree:
+- Root: YOU
+- Level 1 (type "domain"): 3–4 broad university degree areas that suit their interests (e.g. "Engineering", "Natural Sciences", "Business")
+- Level 2 (type "role"): 2–3 specific degree courses per area (e.g. "Mechanical Engineering", "Computer Science")
+- Level 3 (type "specialisation"): 1–2 career destinations per degree (e.g. "Automotive Engineer", "Software Developer")
+Tailor every suggestion to their stated interests and skills.`;
+
+    case '1st Year':
+    case '2nd Year':
+    case '3rd Year':
+      return `TREE STRUCTURE — this student is in their ${stage} of ${d}. Build a tree with two main branches:
+Branch A — Direct career paths (3–4 domains):
+- Level 1 (type "domain"): 3 career field domains relevant to their degree and interests
+- Level 2 (type "role"): 2–3 specific job roles per field
+- Level 3 (type "specialisation"): 1–2 specialisations or example roles
+Branch B — Further study:
+- Level 1 (type "domain"): one node labelled "Further Study"
+- Level 2 (type "role"): 2–3 relevant postgrad options (MSc, MBA, PhD)
+- Level 3 (type "specialisation"): 1–2 career outcomes from each postgrad route
+Tailor every branch to their specific degree, skills, and interests.`;
+
+    case 'Postgrad':
+      return `TREE STRUCTURE — this person has a postgraduate background. Build a 4-level tree:
+- Root: YOU
+- Level 1 (type "domain"): 3–4 senior career domains suited to postgrad expertise
+- Level 2 (type "role"): 2–3 specific senior or specialist roles per domain
+- Level 3 (type "specialisation"): 1–2 leadership paths or niche specialisations
+Tailor to their postgrad degree and priorities.`;
+
+    case 'PhD':
+      return `TREE STRUCTURE — this person is doing or has completed a PhD. Build a tree with two branches:
+Branch A — Research & Academia:
+- Level 1 (type "domain"): "Research & Academia" domain
+- Level 2 (type "role"): 2–3 academic career paths (Postdoc, Lecturer, Research Scientist)
+- Level 3 (type "specialisation"): specific research niches
+Branch B — Industry & beyond:
+- Level 1 (type "domain"): 3 industry domains where PhD expertise is highly valued
+- Level 2 (type "role"): 2–3 roles per domain
+- Level 3 (type "specialisation"): niche specialisations
+Tailor entirely to their research area and interests.`;
+
+    case 'Working':
+      return `TREE STRUCTURE — this person is already working and exploring options. Build a tree with two branches:
+Branch A — Advance in current field:
+- Level 1 (type "domain"): "Career Progression" domain based on ${d}
+- Level 2 (type "role"): 2–3 senior or leadership roles
+- Level 3 (type "specialisation"): specialist or executive paths
+Branch B — Career pivots:
+- Level 1 (type "domain"): 2–3 adjacent domains they could realistically transition into
+- Level 2 (type "role"): 2–3 transition roles per domain
+- Level 3 (type "specialisation"): entry/bridging paths
+Tailor pivots to their transferable skills and interests.`;
+
+    default:
+      return `TREE STRUCTURE — Build a 4-level tree:
+- Root: YOU
+- Level 1 (type "domain"): 3–4 broad career domains relevant to ${d} and their interests
+- Level 2 (type "role"): 2–3 specific job roles per domain
+- Level 3 (type "specialisation"): 1–2 specialisations
+Tailor every branch to their specific skills, interests, and priorities.`;
+  }
+}
+
+function treePrompt(p) {
+  let prompt = `You are a career advisor helping someone plan their future.
+
+User Profile:
+- Current stage: ${p.stage || 'university'}
+- Degree / intended degree: ${p.degree}
+- Skills: ${p.skills || 'not specified'}
+- Interests: ${p.interests || 'not specified'}
+- Priorities: ${p.priorities || 'not specified'}`;
+
+  if (p.avoidSectors) prompt += `\n- Sectors to AVOID: ${p.avoidSectors}`;
+  if (cvText)         prompt += `\n\nCV / Resume excerpt:\n${cvText}`;
+  if (p.aboutMe)      prompt += `\n\nMore about this person:\n${p.aboutMe}`;
+
+  prompt += `\n\n${stageInstructions(p.stage, p.degree)}
+
+IMPORTANT — GENERATE ONLY TWO LEVELS NOW:
+Generate ONLY the root node (YOU) and Level 1 (domain) nodes.
+Do NOT generate Level 2 (role) or Level 3 (specialisation) nodes.
+The user will expand each domain interactively. The level structure above is for context only.
+
+Return ONLY a JSON object — no markdown, no explanation:
+{"nodes":[{"id":"snake_case_id","label":"Display Name","type":"root|domain","description":"one sentence"}],"edges":[{"source":"parent_id","target":"child_id"}]}
+
+Rules:
+- The root node MUST be: id="you", label="YOU", type="root", description="Your personalised career path"
+- Generate EXACTLY 5 domain nodes (type "domain"), each connected to YOU
+- All IDs must be unique snake_case strings
+- Tailor every node to the user's specific profile
+- Return ONLY the JSON, nothing else`;
+  return prompt;
+}
+
+function isEarlyStageNode(node, profile) {
+  // GCSE domain/role = A-level groups/subjects; A-Level domain/role = degree areas/courses
+  const earlyStages = ['GCSE', 'A-Level'];
+  return earlyStages.includes(profile?.stage) && (node.type === 'domain' || node.type === 'role');
+}
+
+function detailPrompt(node, profile) {
+  const early = isEarlyStageNode(node, profile);
+
+  const nodeKind = early
+    ? (profile.stage === 'GCSE'
+        ? (node.type === 'domain' ? 'A-Level subject grouping' : 'A-Level subject')
+        : (node.type === 'domain' ? 'university degree area' : 'specific degree course'))
+    : 'career role or field';
+
+  let prompt = `You are a career advisor. Provide details for this ${nodeKind}.
+
+Item: ${node.label}
+User background:
+  Stage: ${profile?.stage || 'university'}
+  Degree: ${profile.degree}
+  Skills: ${profile.skills || 'not specified'}
+  Interests: ${profile.interests || 'not specified'}
+  Priorities: ${profile.priorities || 'not specified'}`;
+
+  if (profile.cv) prompt += `\n\nCV excerpt:\n${profile.cv}`;
+
+  if (early) {
+    prompt += `
+
+Return ONLY a JSON object with these exact fields:
+{"description":"2-3 sentences explaining what this ${nodeKind} involves","what_you_study":"2-3 sentences on what you actually learn or study","entry_requirements":"typical entry requirements or grades needed","leads_to":"what paths or opportunities this opens up","how_this_fits_you":"2-3 sentences explaining specifically why this suits THIS user, referencing their interests or skills"}
+
+Return ONLY the JSON, nothing else.`;
+  } else {
+    prompt += `
+
+Return ONLY a JSON object with these exact fields:
+{"description":"2-3 sentences about this role","salary_range":"typical salary range e.g. £28k–£55k entry–senior / $35k–$70k — give realistic figures for UK and US markets","how_this_fits_you":"2-3 sentences explaining specifically why this role suits THIS user, directly referencing their stated interests, priorities, or skills — be concrete, not generic","responsibilities":["task 1","task 2","task 3","task 4"],"skills":["skill 1","skill 2","skill 3","skill 4"],"progression":"1-2 sentences on typical career progression","employers":["employer 1","employer 2","employer 3"]}
+
+Return ONLY the JSON, nothing else.`;
+  }
+  return prompt;
+}
+
+function stageExpandInstructions(node, profile, count) {
+  const stage = profile?.stage;
+  const n = count ?? 4;
+  if (stage === 'GCSE') {
+    if (node.type === 'domain') return `Generate EXACTLY ${n} A-Level subjects (type: "role") for this subject grouping.`;
+    if (node.type === 'role')   return `Generate EXACTLY ${n} university degree options (type: "specialisation") that these A-Level results can lead to.`;
+  }
+  if (stage === 'A-Level') {
+    if (node.type === 'domain') return `Generate EXACTLY ${n} specific degree courses (type: "role") within this degree area.`;
+    if (node.type === 'role')   return `Generate EXACTLY ${n} career destination paths (type: "specialisation") for graduates of this degree.`;
+  }
+  if (node.type === 'domain') return `Generate EXACTLY ${n} specific job roles (type: "role") within this career domain.`;
+  if (node.type === 'role')   return `Generate EXACTLY ${n} specialisations or niche paths (type: "specialisation") within this role.`;
+  return `Generate EXACTLY ${n} child nodes.`;
+}
+
+function expandNodePrompt(node, profile) {
+  const childType = node.type === 'domain' ? 'role' : 'specialisation';
+  return `You are a career advisor. Given a career node, generate deeper branches.
+
+Parent node: ${node.label} (type: ${node.type}, id: ${node.id})
+Stage: ${profile?.stage || 'university'}
+User background:
+  Degree: ${profile.degree}
+  Skills: ${profile.skills || 'not specified'}
+  Interests: ${profile.interests || 'not specified'}
+  Priorities: ${profile.priorities || 'not specified'}
+
+${stageExpandInstructions(node, profile, 4)}
+Return ONLY a JSON object — no markdown, no explanation:
+{"nodes":[{"id":"${node.id}__child_id","label":"Display Name","type":"${childType}","description":"one sentence"}],"edges":[{"source":"${node.id}","target":"${node.id}__child_id"}]}
+
+Rules:
+- ALL child node IDs must start with "${node.id}__" (e.g. "${node.id}__example_role")
+- ALL edges must have source equal to "${node.id}"
+- Tailor branches to the user's skills and interests
+- Return ONLY the JSON, nothing else`;
+}
+
+function expandMoreNodePrompt(node, existingChildren, profile) {
+  const childType = node.type === 'domain' ? 'role' : 'specialisation';
+  const existingList = existingChildren.map(n => `- ${n.label} (id: ${n.id})`).join('\n') || '(none)';
+  return `You are a career advisor. Generate additional career branches for a node that already has some.
+
+Parent node: ${node.label} (type: ${node.type}, id: ${node.id})
+Stage: ${profile?.stage || 'university'}
+User background:
+  Degree: ${profile.degree}
+  Skills: ${profile.skills || 'not specified'}
+  Interests: ${profile.interests || 'not specified'}
+  Priorities: ${profile.priorities || 'not specified'}
+
+Already generated children (DO NOT repeat these):
+${existingList}
+
+${stageExpandInstructions(node, profile, 3).replace('Generate EXACTLY', 'Generate EXACTLY')} These must be ADDITIONAL nodes distinct from the ones listed above.
+Return ONLY a JSON object — no markdown, no explanation:
+{"nodes":[{"id":"${node.id}__new_id","label":"Display Name","type":"${childType}","description":"one sentence"}],"edges":[{"source":"${node.id}","target":"${node.id}__new_id"}]}
+
+Rules:
+- ALL child node IDs must start with "${node.id}__"
+- ALL edges must have source equal to "${node.id}"
+- Do NOT repeat any already listed children
+- Tailor branches to the user's skills and interests
+- Return ONLY the JSON, nothing else`;
+}
+
+async function expandMoreNodes(node) {
+  const moreBtn = document.getElementById('more-btn');
+  if (moreBtn) {
+    moreBtn.disabled = true;
+    moreBtn.textContent = 'Generating…';
+  }
+  try {
+    const existingChildren = treeData.edges
+      .filter(e => e.source === node.id)
+      .map(e => treeData.nodes.find(n => n.id === e.target))
+      .filter(Boolean);
+    const raw = await callAI([{ role: 'user', content: expandMoreNodePrompt(node, existingChildren, userProfile) }]);
+    const data = extractJSON(raw);
+    if (Array.isArray(data.nodes) && Array.isArray(data.edges)) {
+      treeData.nodes.push(...data.nodes);
+      treeData.edges.push(...data.edges);
+      renderTree(treeData);
+      selectNode(node);
+    }
+  } catch (err) {
+    console.error('Expand more failed:', err);
+    if (moreBtn) {
+      moreBtn.disabled = false;
+      moreBtn.textContent = 'Retry';
+    }
+  }
+}
+
+// ─── YOU node domain expansion ────────────────────────────────────────────────
+function expandYouPrompt(existingDomains, profile) {
+  const existingList = existingDomains.map(n => `- ${n.label} (id: ${n.id})`).join('\n') || '(none)';
+  return `You are a career advisor. Generate additional career domain options for this person.
+
+User profile:
+  Stage: ${profile?.stage || 'university'}
+  Degree: ${profile.degree}
+  Skills: ${profile.skills || 'not specified'}
+  Interests: ${profile.interests || 'not specified'}
+  Priorities: ${profile.priorities || 'not specified'}
+
+Already shown career domains (DO NOT repeat these):
+${existingList}
+
+Generate EXACTLY 3 more career domain nodes (type: "domain") that are different from the ones above.
+Return ONLY a JSON object — no markdown, no explanation:
+{"nodes":[{"id":"domain_id","label":"Display Name","type":"domain","description":"one sentence"}],"edges":[{"source":"you","target":"domain_id"}]}
+
+Rules:
+- Generate EXACTLY 3 domain nodes of type "domain"
+- ALL edges must have source equal to "you"
+- Do NOT repeat any already listed domains
+- Tailor to the user's interests and profile
+- Return ONLY the JSON, nothing else`;
+}
+
+async function expandYouNode() {
+  const youMoreBtn = document.getElementById('you-more-btn');
+  if (youMoreBtn) {
+    youMoreBtn.disabled = true;
+    youMoreBtn.textContent = 'Generating…';
+  }
+  try {
+    const existingDomains = treeData.edges
+      .filter(e => e.source === 'you')
+      .map(e => treeData.nodes.find(n => n.id === e.target))
+      .filter(Boolean);
+    const raw = await callAI([{ role: 'user', content: expandYouPrompt(existingDomains, userProfile) }]);
+    const data = extractJSON(raw);
+    if (Array.isArray(data.nodes) && Array.isArray(data.edges)) {
+      treeData.nodes.push(...data.nodes);
+      treeData.edges.push(...data.edges);
+      renderTree(treeData);
+      selectNode(selectedNode);
+    }
+  } catch (err) {
+    console.error('Expand YOU failed:', err);
+    if (youMoreBtn) {
+      youMoreBtn.disabled = false;
+      youMoreBtn.textContent = 'Retry';
+    }
+  }
+}
+
+// ─── Skills modal ─────────────────────────────────────────────────────────────
+function skillsPrompt(node, profile) {
+  const early = isEarlyStageNode(node, profile);
+  const context = early
+    ? `${node.label} (${node.type === 'domain' ? 'subject grouping' : 'subject/course'})`
+    : `${node.label} (career role)`;
+  return `You are a career coach. Given a person's profile and a target career path, identify the skills they should develop.
+
+Target: ${context}
+User profile:
+  Stage: ${profile?.stage || 'university'}
+  Degree: ${profile.degree}
+  Current skills: ${profile.skills || 'not specified'}
+  Interests: ${profile.interests || 'not specified'}
+  Priorities: ${profile.priorities || 'not specified'}
+
+Return ONLY a JSON object:
+{"skills_to_build":[{"skill":"Skill Name","why":"why this person specifically needs this","how":"1-2 sentence concrete recommendation"}],"quick_wins":["actionable step 1","actionable step 2","actionable step 3"],"suggested_resources":["resource or course 1","resource 2","resource 3"]}
+
+Rules:
+- 3-5 skills in skills_to_build; tailor gap analysis to their CURRENT skills — do not list things they already have
+- quick_wins: 3 small, concrete actions they can take now
+- suggested_resources: specific courses, books, platforms, or communities
+- Return ONLY the JSON, nothing else`;
+}
+
+function renderSkillsModal(container, data) {
+  const li = arr => arr.map(i => `<li>${i}</li>`).join('');
+  container.innerHTML = `
+    <div class="dsec">
+      <h4>Skills to Build</h4>
+      ${(data.skills_to_build || []).map(s => `
+        <div class="skill-item">
+          <div class="skill-name">${s.skill}</div>
+          <div class="skill-why">${s.why}</div>
+          <div class="skill-how">→ ${s.how}</div>
+        </div>`).join('')}
+    </div>
+    ${data.quick_wins?.length ? `<div class="dsec"><h4>Quick Wins</h4><ul>${li(data.quick_wins)}</ul></div>` : ''}
+    ${data.suggested_resources?.length ? `<div class="dsec"><h4>Suggested Resources</h4><ul>${li(data.suggested_resources)}</ul></div>` : ''}
+  `;
+}
+
+async function openSkillsModal() {
+  const node = selectedNode;
+  if (!node) return;
+  document.getElementById('skills-modal-title').textContent = `Skills to Develop — ${node.label}`;
+  const body = document.getElementById('skills-modal-body');
+  body.innerHTML = '<div class="mini-spinner"><div class="spinner" style="width:14px;height:14px;border-width:2px"></div>Analysing your skill gaps…</div>';
+  document.getElementById('skills-overlay').classList.add('show');
+
+  if (skillsCache[node.id]) {
+    renderSkillsModal(body, skillsCache[node.id]);
+    return;
+  }
+  try {
+    const raw = await retryWithBackoff(
+      () => callAI([{ role: 'user', content: skillsPrompt(node, userProfile) }]),
+      'Analysing skills…'
+    );
+    const data = extractJSON(raw);
+    skillsCache[node.id] = data;
+    renderSkillsModal(body, data);
+  } catch (err) {
+    body.innerHTML = `<p style="color:#b71c1c;font-size:12px">Failed: ${err.message}</p>`;
+  }
+}
+
+function closeSkillsModal() {
+  document.getElementById('skills-overlay').classList.remove('show');
+}
+
+function chatMessages(profile, node, history, userMsg) {
+  const system = `You are a career advisor helping a student explore career paths.
+User profile: Degree in ${profile?.degree ?? 'unknown'}, skills: ${profile?.skills ?? 'unknown'}, interests: ${profile?.interests ?? 'unknown'}${profile?.priorities ? ', priorities: ' + profile.priorities : ''}.${profile?.cv ? '\nCV on file.' : ''}
+${node ? `Currently discussing: ${node.label} (${node.type}) — ${node.description}` : 'No specific role selected.'}
+Give concise, practical advice. Do not hallucinate salary numbers. Max 150 words. Reply in plain text only — no markdown, no **, no #, no bullet dashes. Use line breaks to separate points.`;
+
+  if (history.length === 0) {
+    return [{ role: 'user', content: `${system}\n\nUser question: ${userMsg}` }];
+  }
+
+  // With history: prepend system to first user message
+  const msgs = history.slice(-8).map(m => ({ role: m.role, content: m.content }));
+  msgs.unshift({ role: 'user', content: system });
+  msgs.push({ role: 'user', content: userMsg });
+  return msgs;
+}
+
+// ─── Tree generation ──────────────────────────────────────────────────────────
+async function generateTree() {
+  const profile = {
+    degree:       document.getElementById('degree').value.trim(),
+    skills:       getSkills(),
+    interests:    getInterests(),
+    priorities:   getPriorities(),
+    stage:        getCareerStage(),
+    avoidSectors: getAvoidSectors(),
+    aboutMe:      document.getElementById('convo-input').value.trim(),
+  };
+
+  if (!profile.degree) {
+    showErr('gen-error', 'Please enter your degree or field of study.');
+    return;
+  }
+
+  hideErr('gen-error');
+  setLoading(true, 'Generating your career tree…');
+  setS('Generating…');
+  document.getElementById('gen-btn').disabled = true;
+
+  try {
+    const raw = await retryWithBackoff(() => callAI([{ role: 'user', content: treePrompt(profile) }]), 'Generating your career tree…');
+    const data = extractJSON(raw);
+
+    if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) {
+      throw new Error('AI returned an unexpected structure. Try regenerating.');
+    }
+
+    treeData = data;
+    expandedNodes = new Set();
+    for (const k in nodeDetailCache) delete nodeDetailCache[k];
+    for (const k in skillsCache) delete skillsCache[k];
+    userProfile = { ...profile, cv: cvText || '', urls: getGithubUrls() };
+
+    renderTree(data);
+    updateLegend(profile.stage);
+    document.getElementById('empty-state').style.display = 'none';
+    document.getElementById('legend').classList.add('show');
+    switchSidebarTab('chat');
+    clarenceIntro(profile);
+    setS(`Ready — ${data.nodes.length} nodes, ${data.edges.length} edges`);
+
+  } catch (err) {
+    showErr('gen-error', err.message);
+    setS('Error');
+    console.error(err);
+  } finally {
+    setLoading(false);
+    document.getElementById('gen-btn').disabled = false;
+  }
+}
+
+// ─── D3 rendering ─────────────────────────────────────────────────────────────
+const COLORS = { root: '#0969da', domain: '#8250df', role: '#1a7f37', specialisation: '#bc4c00' };
+const NODE_W = { root: 180, domain: 160, role: 150, specialisation: 140 };
+const NODE_H = { root: 44,  domain: 40,  role: 36,  specialisation: 32  };
+
+function toHierarchy(nodes, edges) {
+  const targets = new Set(edges.map(e => e.target));
+  const root = nodes.find(n => !targets.has(n.id)) ?? nodes[0];
+  const childrenOf = {};
+  edges.forEach(e => { (childrenOf[e.source] ??= []).push(e.target); });
+  const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+  const build = id => {
+    const n = { ...byId[id] };
+    const kids = childrenOf[id]?.map(build);
+    if (kids?.length) n.children = kids;
+    return n;
+  };
+  return build(root.id);
+}
+
+function updateLegend(stage) {
+  const labels = {
+    'GCSE':   ['You', 'Subject Group', 'A-Level Subject', 'Degree Option'],
+    'A-Level':['You', 'Degree Area',   'Degree Course',   'Career Destination'],
+  };
+  const l = labels[stage] || ['You', 'Domain', 'Role', 'Specialisation'];
+  document.getElementById('leg-root').textContent   = l[0];
+  document.getElementById('leg-domain').textContent = l[1];
+  document.getElementById('leg-role').textContent   = l[2];
+  document.getElementById('leg-spec').textContent   = l[3];
+}
+
+function boxLink(d) {
+  const sw = (NODE_W[d.source.data.type] ?? 140) / 2;
+  const tw = (NODE_W[d.target.data.type] ?? 140) / 2;
+  const sx = d.source.y + sw, sy = d.source.x;
+  const tx = d.target.y - tw, ty = d.target.x;
+  const mx = (sx + tx) / 2;
+  return `M${sx},${sy} C${mx},${sy} ${mx},${ty} ${tx},${ty}`;
+}
+
+function renderTree(data) {
+  const svg = d3.select('#tree-svg');
+  svg.selectAll('*').remove();
+
+  const W = document.getElementById('tree-container').clientWidth;
+  const H = document.getElementById('tree-container').clientHeight;
+
+  const hier = d3.hierarchy(toHierarchy(data.nodes, data.edges));
+  // Left-to-right: x = vertical spread, y = horizontal depth
+  const tH = Math.max(H - 40, hier.leaves().length * 80);
+  const tW = Math.max(W - 120, hier.height * 230);
+
+  d3.tree().size([tH, tW])(hier);
+
+  const g = svg.append('g');
+
+  // Zoom
+  const zoom = d3.zoom().scaleExtent([0.25, 2.5])
+    .on('zoom', e => g.attr('transform', e.transform));
+  svg.call(zoom);
+  svg.call(zoom.transform, d3.zoomIdentity.translate(50, (H - tH) / 2 + 20));
+
+  // Links: connect right edge of parent box to left edge of child box
+  g.selectAll('.link')
+    .data(hier.links())
+    .join('path')
+    .attr('class', 'link')
+    .attr('d', boxLink);
+
+  // Nodes: left-to-right uses d.y for horizontal, d.x for vertical
+  const node = g.selectAll('.node')
+    .data(hier.descendants())
+    .join('g')
+    .attr('class', 'node')
+    .attr('transform', d => `translate(${d.y},${d.x})`)
+    .on('click', (_, d) => selectNode(d.data));
+
+  // Box
+  node.append('rect')
+    .attr('width',  d => NODE_W[d.data.type] ?? 140)
+    .attr('height', d => NODE_H[d.data.type] ?? 34)
+    .attr('x', d => -(NODE_W[d.data.type] ?? 140) / 2)
+    .attr('y', d => -(NODE_H[d.data.type] ?? 34) / 2)
+    .attr('rx', 6)
+    .attr('fill',   d => COLORS[d.data.type] ?? '#999')
+    .attr('stroke', d => d3.color(COLORS[d.data.type] ?? '#999').darker(0.4));
+
+  // Label centred inside box
+  node.append('text')
+    .attr('text-anchor', 'middle')
+    .attr('dominant-baseline', 'middle')
+    .text(d => d.data.label)
+    .attr('fill', 'white')
+    .attr('font-size', d => d.data.type === 'root' ? '13px' : '11px')
+    .attr('font-weight', d => d.data.type === 'root' ? '600' : '400');
+}
+
+// ─── YOU profile card ─────────────────────────────────────────────────────────
+function buildProfileCard(p) {
+  if (!p) return '<p style="color:#666">Profile not loaded.</p>';
+  const chip = v => `<span class="profile-chip">${v}</span>`;
+  const chips = arr => {
+    if (!arr) return '';
+    const items = Array.isArray(arr) ? arr : arr.split(',').map(s => s.trim()).filter(Boolean);
+    return items.map(chip).join('');
+  };
+  const section = (label, content) => content
+    ? `<div class="profile-section"><div class="profile-label">${label}</div><div class="profile-value">${content}</div></div>`
+    : '';
+  return `
+    <div class="profile-card">
+      <div class="profile-card-header">
+        <div class="profile-card-name">Your Profile</div>
+        <div class="profile-card-stage-badge">${p.stage || 'Student'}</div>
+      </div>
+      ${section('Degree / Field', p.degree)}
+      ${section('Skills', chips(p.skills))}
+      ${section('Interests', chips(p.interests))}
+      ${section('Priorities', chips(p.priorities))}
+      ${section('Avoiding', p.avoidSectors)}
+    </div>`;
+}
+
+// ─── Node detail ──────────────────────────────────────────────────────────────
+function selectNode(data) {
+  d3.selectAll('.node').classed('selected', d => d.data.id === data.id);
+  selectedNode = data;
+
+  document.getElementById('detail-title').textContent = data.label;
+  const badge = document.getElementById('detail-badge');
+  badge.textContent = data.type;
+  badge.className = `type-badge type-${data.type}`;
+
+  const body = document.getElementById('detail-body');
+  body.innerHTML = '<div class="mini-spinner"><div class="spinner" style="width:14px;height:14px;border-width:2px"></div>Loading details…</div>';
+
+  document.getElementById('detail-panel').classList.add('show');
+  if (data.id === 'you') {
+    body.innerHTML = buildProfileCard(userProfile);
+  } else {
+    loadNodeDetail(data, body);
+  }
+
+  // Inject or update "Explore Further" button
+  const panel = document.getElementById('detail-panel');
+  let btn = document.getElementById('explore-btn');
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = 'explore-btn';
+    btn.style.cssText = 'width:100%;margin-top:12px;padding:8px 14px;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s';
+    panel.appendChild(btn);
+  }
+
+  if (data.type === 'specialisation') {
+    btn.style.display = 'none';
+    const mb = document.getElementById('more-btn');
+    if (mb) mb.style.display = 'none';
+    const ymb = document.getElementById('you-more-btn');
+    if (ymb) ymb.style.display = 'none';
+  } else if (data.type === 'root') {
+    btn.style.display = 'none';
+    const mb = document.getElementById('more-btn');
+    if (mb) mb.style.display = 'none';
+
+    const domainCount = treeData.edges.filter(e => e.source === data.id).length;
+    let youMoreBtn = document.getElementById('you-more-btn');
+    if (!youMoreBtn) {
+      youMoreBtn = document.createElement('button');
+      youMoreBtn.id = 'you-more-btn';
+      youMoreBtn.style.cssText = 'width:100%;margin-top:12px;padding:8px 14px;border:none;border-radius:6px;font-size:13px;font-weight:600;transition:all 0.2s;';
+      panel.appendChild(youMoreBtn);
+    }
+    if (domainCount >= 20) {
+      youMoreBtn.style.display = 'block';
+      youMoreBtn.textContent = 'Max domains reached (20)';
+      youMoreBtn.disabled = true;
+      youMoreBtn.style.background = '#f5f5f5';
+      youMoreBtn.style.color = '#999';
+      youMoreBtn.style.cursor = 'default';
+      youMoreBtn.onclick = null;
+    } else {
+      youMoreBtn.style.display = 'block';
+      youMoreBtn.textContent = `Explore More Domains (${domainCount}/20)`;
+      youMoreBtn.disabled = false;
+      youMoreBtn.style.background = '#f0f4ff';
+      youMoreBtn.style.color = '#2563eb';
+      youMoreBtn.style.cursor = 'pointer';
+      youMoreBtn.onclick = () => expandYouNode();
+    }
+  } else if (expandedNodes.has(data.id)) {
+    btn.style.display = 'block';
+    btn.textContent = 'Explored ✓';
+    btn.disabled = true;
+    btn.style.background = '#dafbe1';
+    btn.style.color = '#116329';
+    btn.style.cursor = 'default';
+    btn.onclick = null;
+    const ymb = document.getElementById('you-more-btn');
+    if (ymb) ymb.style.display = 'none';
+
+    const childCount = treeData.edges.filter(e => e.source === data.id).length;
+    let moreBtn = document.getElementById('more-btn');
+    if (!moreBtn) {
+      moreBtn = document.createElement('button');
+      moreBtn.id = 'more-btn';
+      moreBtn.style.cssText = 'width:100%;margin-top:6px;padding:8px 14px;border:none;border-radius:6px;font-size:13px;font-weight:600;transition:all 0.2s;';
+      panel.appendChild(moreBtn);
+    }
+    if (childCount >= 10) {
+      moreBtn.style.display = 'block';
+      moreBtn.textContent = 'Max options reached (10)';
+      moreBtn.disabled = true;
+      moreBtn.style.background = '#f5f5f5';
+      moreBtn.style.color = '#999';
+      moreBtn.style.cursor = 'default';
+      moreBtn.onclick = null;
+    } else {
+      moreBtn.style.display = 'block';
+      moreBtn.textContent = `Generate More Options (${childCount}/10)`;
+      moreBtn.disabled = false;
+      moreBtn.style.background = '#f0f4ff';
+      moreBtn.style.color = '#2563eb';
+      moreBtn.style.cursor = 'pointer';
+      moreBtn.onclick = () => expandMoreNodes(data);
+    }
+  } else {
+    btn.style.display = 'block';
+    btn.textContent = 'Explore Further';
+    btn.disabled = false;
+    btn.style.background = '#2563eb';
+    btn.style.color = 'white';
+    btn.style.cursor = 'pointer';
+    btn.onclick = () => expandNode(data);
+    const mb = document.getElementById('more-btn');
+    if (mb) mb.style.display = 'none';
+    const ymb = document.getElementById('you-more-btn');
+    if (ymb) ymb.style.display = 'none';
+  }
+}
+
+async function expandNode(node) {
+  const btn = document.getElementById('explore-btn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Exploring…';
+    btn.style.background = '#eef2ff';
+    btn.style.color = '#6366f1';
+    btn.style.cursor = 'default';
+  }
+
+  try {
+    const raw = await callAI([{ role: 'user', content: expandNodePrompt(node, userProfile) }]);
+    const data = extractJSON(raw);
+    if (Array.isArray(data.nodes) && Array.isArray(data.edges)) {
+      treeData.nodes.push(...data.nodes);
+      treeData.edges.push(...data.edges);
+      expandedNodes.add(node.id);
+      renderTree(treeData);
+      // Re-select the node so button updates to "Explored ✓"
+      selectNode(node);
+    }
+  } catch (err) {
+    console.error('Expand failed:', err);
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Retry Explore';
+      btn.style.background = '#fff5f5';
+      btn.style.color = '#b71c1c';
+      btn.style.cursor = 'pointer';
+    }
+  }
+}
+
+async function loadNodeDetail(node, container) {
+  if (nodeDetailCache[node.id]) {
+    renderDetail(container, nodeDetailCache[node.id]);
+    return;
+  }
+  try {
+    const raw = await retryWithBackoff(() => callAI([{ role: 'user', content: detailPrompt(node, userProfile) }]), 'Loading node details…');
+    const d = extractJSON(raw);
+    nodeDetailCache[node.id] = d;
+    renderDetail(container, d);
+  } catch (err) {
+    container.innerHTML = `<p style="color:#b71c1c;font-size:12px">Failed: ${err.message}</p>`;
+  }
+}
+
+function renderDetail(container, d) {
+  const sec = (title, html) => `<div class="dsec"><h4>${title}</h4>${html}</div>`;
+  const li = arr => `<ul>${arr.map(i => `<li>${i}</li>`).join('')}</ul>`;
+
+  container.innerHTML = [
+    d.description                ? sec('About',              `<p>${d.description}</p>`) : '',
+    // Early-stage fields (GCSE/A-Level subjects & degrees)
+    d.what_you_study             ? sec('What You Study',     `<p>${d.what_you_study}</p>`) : '',
+    d.entry_requirements         ? sec('Entry Requirements', `<p>${d.entry_requirements}</p>`) : '',
+    d.leads_to                   ? sec('Where It Leads',     `<p>${d.leads_to}</p>`) : '',
+    // Career fields
+    d.salary_range               ? sec('Salary Range',       `<p class="salary-range">💰 ${d.salary_range}</p>`) : '',
+    d.how_this_fits_you          ? sec('How this fits you',  `<p class="fits-you">${d.how_this_fits_you}</p>`) : '',
+    d.responsibilities?.length   ? sec('Responsibilities',    li(d.responsibilities))    : '',
+    d.skills?.length             ? sec('Key Skills',          li(d.skills))              : '',
+    d.progression                ? sec('Career Progression',  `<p>${d.progression}</p>`) : '',
+    d.employers?.length          ? sec('Example Employers',   li(d.employers))           : '',
+    '<div style="margin-top:16px"><button class="btn btn-primary" style="width:100%;font-size:13px" onclick="openSkillsModal()">🎯 Skills to Develop</button></div>',
+  ].join('');
+}
+
+function closeDetail() {
+  document.getElementById('detail-panel').classList.remove('show');
+  d3.selectAll('.node').classed('selected', false);
+  selectedNode = null;
+}
+
+// ─── Chat ─────────────────────────────────────────────────────────────────────
+function switchSidebarTab(tab) {
+  document.getElementById('stab-profile').classList.toggle('active', tab === 'profile');
+  document.getElementById('stab-chat').classList.toggle('active', tab === 'chat');
+  document.getElementById('spane-profile').style.display = tab === 'profile' ? '' : 'none';
+  document.getElementById('spane-chat').style.display = tab === 'chat' ? '' : 'none';
+}
+
+function clarenceIntro(p) {
+  const box = document.getElementById('chat-messages');
+  box.innerHTML = '';
+  chatHistory = [];
+  const interests = p.interests || p.degree || 'your career options';
+  const stage = p.stage ? ` as a ${p.stage} student` : '';
+  const intro = `Hi! I can see you're interested in ${interests}${stage} — ask me anything, I'm here to help.`;
+  appendMsg('assistant', intro);
+  chatHistory.push({ role: 'assistant', content: intro });
+}
+
+async function sendChat() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  input.value = '';
+  const sendBtn = document.getElementById('chat-send');
+  sendBtn.disabled = true;
+
+  appendMsg('user', msg);
+  chatHistory.push({ role: 'user', content: msg });
+
+  const typingEl = appendMsg('assistant', '…');
+
+  try {
+    const msgs = chatMessages(userProfile, selectedNode, chatHistory, msg);
+    const reply = await retryWithBackoff(() => callAI(msgs), 'Thinking…');
+    typingEl.textContent = reply;
+    chatHistory.push({ role: 'assistant', content: reply });
+  } catch (err) {
+    typingEl.textContent = `Error: ${err.message}`;
+  } finally {
+    sendBtn.disabled = false;
+    input.focus();
+  }
+}
+
+function appendMsg(role, text) {
+  const box = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+
+// ─── Chip + Tag helpers ───────────────────────────────────────────────────────
+function createChip(label, opts = {}) {
+  const chip = document.createElement('span');
+  chip.className = 'chip';
+  chip.textContent = label;
+  chip.dataset.value = label;
+  if (opts.avoid) chip.dataset.avoid = 'true';
+  chip.onclick = opts.onclick;
+  return chip;
+}
+
+function initChips() {
+  // Standard multi-select groups
+  Object.entries({ ...SKILL_CHIPS, ...INTEREST_CHIPS, ...PRIORITY_CHIPS }).forEach(([groupId, labels]) => {
+    const container = document.getElementById(groupId);
+    if (!container) return;
+    labels.forEach(label => {
+      const chip = createChip(label, { onclick: () => chip.classList.toggle('selected') });
+      container.appendChild(chip);
+    });
+  });
+
+  // Extra groups with special behaviours (single-select, avoid)
+  Object.entries(EXTRA_CHIP_GROUPS).forEach(([groupId, config]) => {
+    const container = document.getElementById(groupId);
+    if (!container) return;
+    config.chips.forEach(label => {
+      const chip = createChip(label, {
+        avoid: config.avoid,
+        onclick: () => {
+          if (config.singleSelect) {
+            container.querySelectorAll('.chip').forEach(c => c.classList.remove('selected'));
+          }
+          chip.classList.toggle('selected');
+        },
+      });
+      container.appendChild(chip);
+    });
+  });
+}
+
+function getChipValues(prefix) {
+  return Array.from(document.querySelectorAll(`[id^="chips-${prefix}-"] .chip.selected`))
+    .map(c => c.dataset.value);
+}
+
+function getTagValues(ns) {
+  return Array.from(document.querySelectorAll(`#tags-${ns} .tag`))
+    .map(t => t.dataset.value).filter(Boolean);
+}
+
+function getSkills()     { return [...getChipValues('skills'),    ...getTagValues('skills')].join(', '); }
+function getInterests()  { return [...getChipValues('interests'), ...getTagValues('interests')].join(', '); }
+function getPriorities() { return [...getChipValues('priorities'),...getTagValues('priorities')].join(', '); }
+
+function getCareerStage() {
+  const sel = document.querySelector('#chips-stage .chip.selected');
+  return sel ? sel.dataset.value : '';
+}
+function getWorkStyle()    { return Array.from(document.querySelectorAll('#chips-workstyle .chip.selected')).map(c=>c.dataset.value).join(', '); }
+function getCoreValues()   { return Array.from(document.querySelectorAll('#chips-values .chip.selected')).map(c=>c.dataset.value).join(', '); }
+function getAvoidSectors() { return Array.from(document.querySelectorAll('#chips-avoid .chip.selected')).map(c=>c.dataset.value).join(', '); }
+
+// ─── Conversational profile analysis ─────────────────────────────────────────
+let extraContext = '';
+
+async function analyseProfile(btn) {
+  const text = document.getElementById('convo-input').value.trim();
+  if (!text) return;
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Analysing…';
+
+  try {
+    const prompt = `You are helping build a user profile for a career path advisor.
+
+The user has written: "${text}"
+
+Extract key career-relevant insights and return ONLY a concise bullet-point summary (max 6 bullets) covering things like: academic/professional background, career stage or ambitions, personal constraints, sectors or roles mentioned, work style signals.
+
+Start each bullet with "• ". No intro text, no outro.`;
+
+    const raw = await callAI([{ role: 'user', content: prompt }]);
+    extraContext = raw.trim();
+    document.getElementById('convo-result-body').textContent = extraContext;
+    document.getElementById('convo-result').classList.add('show');
+    btn.textContent = '✓ Profile analysed — regenerate tree to apply';
+  } catch (err) {
+    btn.textContent = '✨ Analyse my profile';
+    console.error(err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function handleTagInput(event, ns) {
+  if (event.key === 'Enter' || event.key === ',') {
+    event.preventDefault();
+    const input = event.target;
+    const val = input.value.replace(',', '').trim();
+    if (val) { addTag(ns, val); input.value = ''; }
+  } else if (event.key === 'Backspace' && !event.target.value) {
+    const box = document.getElementById(`tags-${ns}`);
+    const lastTag = box.querySelector('.tag:last-of-type');
+    if (lastTag) lastTag.remove();
+  }
+}
+
+function addTag(ns, value) {
+  const box = document.getElementById(`tags-${ns}`);
+  const input = box.querySelector('.tag-input');
+  const tag = document.createElement('span');
+  tag.className = 'tag';
+  tag.dataset.value = value;
+  tag.innerHTML = `${value} <span class="tag-rm" onclick="this.parentElement.remove()">✕</span>`;
+  box.insertBefore(tag, input);
+}
+
+function applyChipsAndTags(ns, csvString) {
+  (csvString || '').split(',').map(s => s.trim()).filter(Boolean).forEach(val => {
+    const chip = Array.from(document.querySelectorAll(`[id^="chips-${ns}-"] .chip`))
+      .find(c => c.dataset.value.toLowerCase() === val.toLowerCase());
+    if (chip) chip.classList.add('selected');
+    else addTag(ns, val);
+  });
+}
+
+// ─── CV upload ────────────────────────────────────────────────────────────────
+function handleCvUpload(file) {
+  if (!file) return;
+  cvFilename = file.name;
+  const zone   = document.getElementById('cv-zone');
+  const status = document.getElementById('cv-status');
+  const isText = /\.(txt|md|csv|json)$/i.test(file.name);
+  if (isText) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      cvText = e.target.result.slice(0, 3000);
+      zone.classList.add('has-file');
+      status.textContent = `✓ ${file.name} (${Math.round(file.size / 1024)}KB)`;
+    };
+    reader.readAsText(file);
+  } else {
+    cvText = '';
+    zone.classList.add('has-file');
+    status.textContent = `✓ ${file.name} (${Math.round(file.size / 1024)}KB)`;
+  }
+}
+
+function handleCvDrop(event) {
+  const file = event.dataTransfer.files[0];
+  if (file) handleCvUpload(file);
+}
+
+// ─── GitHub URL rows ──────────────────────────────────────────────────────────
+function addUrlRow(value) {
+  const id  = `url-${++urlCount}`;
+  const row = document.createElement('div');
+  row.className = 'url-row';
+  row.id = id;
+  row.innerHTML = `<input type="url" placeholder="https://github.com/username/repo" value="${value || ''}" />` +
+    `<button class="rm-btn" type="button" onclick="document.getElementById('${id}').remove()">✕</button>`;
+  document.getElementById('url-rows').appendChild(row);
+}
+
+function getGithubUrls() {
+  return Array.from(document.querySelectorAll('#url-rows .url-row input'))
+    .map(i => i.value.trim()).filter(Boolean);
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function setLoading(show, text) {
+  document.getElementById('loading').classList.toggle('show', show);
+  if (text) document.getElementById('loading-text').textContent = text;
+}
+
+function setS(text) { document.getElementById('s-status').textContent = text; }
+function showErr(id, msg) { const e = document.getElementById(id); e.textContent = msg; e.classList.add('show'); }
+function hideErr(id) { document.getElementById(id).classList.remove('show'); }
+
+// ─── Reset profile ────────────────────────────────────────────────────────────
+function resetProfile() {
+  document.getElementById('degree').value = '';
+  document.querySelectorAll('.chip.selected').forEach(c => c.classList.remove('selected'));
+  ['skills', 'interests', 'priorities'].forEach(ns => {
+    document.getElementById(`tags-${ns}`)?.querySelectorAll('.tag').forEach(t => t.remove());
+  });
+  document.getElementById('convo-input').value = '';
+  cvText = '';
+  cvFilename = '';
+  document.getElementById('cv-file').value = '';
+  document.getElementById('cv-status').textContent = '📄 Click to upload or drag & drop';
+  document.getElementById('cv-zone').classList.remove('has-file');
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  hideErr('gen-error');
+  document.getElementById('chat-messages').innerHTML = '<div class="msg assistant">Hi! Generate your career tree first, then ask me anything.</div>';
+  chatHistory = [];
+  switchSidebarTab('profile');
+}
+
+// ─── Resizable panels ─────────────────────────────────────────────────────────
+function toggleSection(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+
+function makeResizable(handle, target, direction) {
+  handle.addEventListener('mousedown', e => {
+    e.preventDefault();
+    handle.classList.add('dragging');
+    const startX = e.clientX;
+    const startW = target.offsetWidth;
+    const onMove = e => {
+      const delta = direction === 'right' ? e.clientX - startX : startX - e.clientX;
+      target.style.width = Math.max(220, Math.min(640, startW + delta)) + 'px';
+    };
+    const onUp = () => {
+      handle.classList.remove('dragging');
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+initPresets();
+initChips();
+addUrlRow();
+updateStatus();
+
+makeResizable(document.getElementById('sidebar-handle'), document.querySelector('.sidebar'), 'right');
+makeResizable(document.getElementById('detail-handle'), document.getElementById('detail-panel'), 'left');
+
+// Auto-open settings on first load so user picks a provider
+window.addEventListener('load', () => setTimeout(openSettings, 250));
+</script>
+</body>
+</html>
