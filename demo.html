@@ -433,6 +433,7 @@
     border-radius: 10px;
     font-size: 12px;
     line-height: 1.55;
+    white-space: pre-wrap;
   }
 
   .msg.user { background: var(--primary); color: white; align-self: flex-end; border-bottom-right-radius: 3px; }
@@ -1107,8 +1108,6 @@ async function callClaude(messages) {
     e.status = res.status;
     throw e;
   }
-  const data = await res.json();
-  return data.content?.[0]?.text ?? '';
 }
 
 async function retryWithBackoff(fn, label) {
@@ -1238,7 +1237,7 @@ function chatMessages(profile, node, history, userMsg) {
   const system = `You are a career advisor helping a student explore career paths.
 User profile: Degree in ${profile?.degree ?? 'unknown'}, skills: ${profile?.skills ?? 'unknown'}, interests: ${profile?.interests ?? 'unknown'}${profile?.priorities ? ', priorities: ' + profile.priorities : ''}.${profile?.cv ? '\nCV on file.' : ''}
 ${node ? `Currently discussing: ${node.label} (${node.type}) — ${node.description}` : 'No specific role selected.'}
-Give concise, practical advice. Do not hallucinate salary numbers. Max 150 words.`;
+Give concise, practical advice. Do not hallucinate salary numbers. Max 150 words. Reply in plain text only — no markdown, no **, no #, no bullet dashes. Use line breaks to separate points.`;
 
   if (history.length === 0) {
     return [{ role: 'user', content: `${system}\n\nUser question: ${userMsg}` }];
