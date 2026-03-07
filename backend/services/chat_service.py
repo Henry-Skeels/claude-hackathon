@@ -27,6 +27,7 @@ def _build_system_prompt(profile: UserProfile, current_node_id: str | None) -> s
         "- If asked about a role, explain what it involves and how the student could get there.",
         "- Be encouraging but honest about requirements.",
         "- Do not invent specific salary figures.",
+        "- Reply in plain text only. Do not use markdown formatting (no **, no #, no - bullets). Use line breaks to separate points.",
     ])
     return "\n".join(parts)
 
