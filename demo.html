@@ -296,6 +296,20 @@
 
   .mini-spinner { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); padding: 4px 0; }
 
+  /* ── Collapsible accordion sections ── */
+  .collapse-section { border-bottom: 1px solid var(--border); }
+  .collapse-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 0; cursor: pointer; user-select: none;
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.6px; color: var(--text-muted);
+  }
+  .collapse-header:hover { color: var(--text); }
+  .collapse-arrow { font-size: 14px; transition: transform 0.18s; display: inline-block; line-height: 1; }
+  .collapse-section.open .collapse-arrow { transform: rotate(90deg); }
+  .collapse-body { display: none; padding-bottom: 10px; }
+  .collapse-section.open .collapse-body { display: block; }
+
   /* ── Resize handles ── */
   .resize-handle {
     width: 5px;
@@ -313,16 +327,16 @@
   /* D3 nodes */
   .link { fill: none; stroke: #c8d3e0; stroke-width: 1.5; }
 
-  .node circle {
+  .node rect {
     cursor: pointer;
-    stroke-width: 2;
+    stroke-width: 1.5;
     transition: filter 0.2s;
-    filter: drop-shadow(0 1px 3px rgba(0,0,0,0.18));
+    filter: drop-shadow(0 1px 3px rgba(0,0,0,0.15));
   }
 
-  .node circle:hover { filter: drop-shadow(0 3px 8px rgba(0,0,0,0.28)); }
-  .node.selected circle { stroke-width: 3; filter: drop-shadow(0 0 10px rgba(9,105,218,0.5)); }
-  .node text { font-size: 11.5px; font-family: inherit; cursor: pointer; user-select: none; }
+  .node rect:hover { filter: drop-shadow(0 3px 8px rgba(0,0,0,0.25)); }
+  .node.selected rect { stroke-width: 2.5; filter: drop-shadow(0 0 10px rgba(9,105,218,0.5)); }
+  .node text { font-size: 11px; font-family: inherit; pointer-events: none; user-select: none; }
 
   /* Legend */
   .legend {
@@ -715,72 +729,100 @@
     <div class="section">
       <div class="section-title">Profile</div>
 
-      <label>Stage in Life</label>
-      <div class="chip-group" id="chips-stage"></div>
-
-      <label>Degree / Field of Study <span style="font-weight:400;color:var(--text-muted)">(required)</span></label>
-      <input type="text" id="degree" placeholder="e.g. Computer Science, Mechanical Engineering" />
-
-      <label>CV / Resume <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
-      <div class="upload-zone" id="cv-zone"
-        onclick="document.getElementById('cv-file').click()"
-        ondragover="event.preventDefault();this.classList.add('drag-over')"
-        ondragleave="this.classList.remove('drag-over')"
-        ondrop="event.preventDefault();this.classList.remove('drag-over');handleCvDrop(event)">
-        <input type="file" id="cv-file" accept=".txt,.md,.csv,.pdf,.doc,.docx" style="display:none" onchange="handleCvUpload(this.files[0])">
-        <span id="cv-status">📄 Click to upload or drag &amp; drop</span>
+      <div class="collapse-section open" id="cs-stage">
+        <div class="collapse-header" onclick="toggleSection('cs-stage')">Stage in Life <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <div class="chip-group" id="chips-stage"></div>
+        </div>
       </div>
 
-      <label>GitHub / Project URLs <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
-      <div id="url-rows"></div>
-      <button class="btn btn-ghost add-url-btn" type="button" onclick="addUrlRow()">+ Add URL</button>
-
-      <label>Skills <span style="font-weight:400;color:var(--text-muted)">(select or type your own)</span></label>
-      <div class="chip-section-label">Technical</div>
-      <div class="chip-group" id="chips-skills-tech"></div>
-      <div class="chip-section-label">Data &amp; ML</div>
-      <div class="chip-group" id="chips-skills-ml"></div>
-      <div class="chip-section-label">Engineering &amp; Design</div>
-      <div class="chip-group" id="chips-skills-eng"></div>
-      <div class="chip-section-label">Business &amp; Soft Skills</div>
-      <div class="chip-group" id="chips-skills-biz"></div>
-      <div class="tag-box" id="tags-skills" onclick="this.querySelector('.tag-input').focus()">
-        <input class="tag-input" type="text" placeholder="Add custom skill…" onkeydown="handleTagInput(event,'skills')">
+      <div class="collapse-section open" id="cs-degree">
+        <div class="collapse-header" onclick="toggleSection('cs-degree')">Degree / Field of Study <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <input type="text" id="degree" placeholder="e.g. Computer Science, Mechanical Engineering" style="margin-top:4px" />
+        </div>
       </div>
 
-      <label>Interests <span style="font-weight:400;color:var(--text-muted)">(select or type your own)</span></label>
-      <div class="chip-section-label">Science &amp; Technology</div>
-      <div class="chip-group" id="chips-interests-tech"></div>
-      <div class="chip-section-label">Business &amp; Society</div>
-      <div class="chip-group" id="chips-interests-biz"></div>
-      <div class="chip-section-label">Creative &amp; Culture</div>
-      <div class="chip-group" id="chips-interests-creative"></div>
-      <div class="tag-box" id="tags-interests" onclick="this.querySelector('.tag-input').focus()">
-        <input class="tag-input" type="text" placeholder="Add custom interest…" onkeydown="handleTagInput(event,'interests')">
+      <div class="collapse-section" id="cs-cv">
+        <div class="collapse-header" onclick="toggleSection('cs-cv')">CV / Resume <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <div class="upload-zone" id="cv-zone"
+            onclick="document.getElementById('cv-file').click()"
+            ondragover="event.preventDefault();this.classList.add('drag-over')"
+            ondragleave="this.classList.remove('drag-over')"
+            ondrop="event.preventDefault();this.classList.remove('drag-over');handleCvDrop(event)">
+            <input type="file" id="cv-file" accept=".txt,.md,.csv,.pdf,.doc,.docx" style="display:none" onchange="handleCvUpload(this.files[0])">
+            <span id="cv-status">📄 Click to upload or drag &amp; drop</span>
+          </div>
+        </div>
       </div>
 
-      <label>Priorities <span style="font-weight:400;color:var(--text-muted)">(what matters most to you?)</span></label>
-      <div class="chip-section-label">Compensation</div>
-      <div class="chip-group" id="chips-priorities-comp"></div>
-      <div class="chip-section-label">Career Growth</div>
-      <div class="chip-group" id="chips-priorities-career"></div>
-      <div class="chip-section-label">Work Life</div>
-      <div class="chip-group" id="chips-priorities-work"></div>
-      <div class="chip-section-label">Mission</div>
-      <div class="chip-group" id="chips-priorities-mission"></div>
-      <div class="tag-box" id="tags-priorities" onclick="this.querySelector('.tag-input').focus()">
-        <input class="tag-input" type="text" placeholder="Add custom priority…" onkeydown="handleTagInput(event,'priorities')">
+      <div class="collapse-section" id="cs-skills">
+        <div class="collapse-header" onclick="toggleSection('cs-skills')">Skills <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <div class="chip-section-label">Technical</div>
+          <div class="chip-group" id="chips-skills-tech"></div>
+          <div class="chip-section-label">Data &amp; ML</div>
+          <div class="chip-group" id="chips-skills-ml"></div>
+          <div class="chip-section-label">Engineering &amp; Design</div>
+          <div class="chip-group" id="chips-skills-eng"></div>
+          <div class="chip-section-label">Business &amp; Soft Skills</div>
+          <div class="chip-group" id="chips-skills-biz"></div>
+          <div class="tag-box" id="tags-skills" onclick="this.querySelector('.tag-input').focus()">
+            <input class="tag-input" type="text" placeholder="Add custom skill…" onkeydown="handleTagInput(event,'skills')">
+          </div>
+        </div>
       </div>
 
-      <label>Sectors to Avoid <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
-      <div class="chip-group" id="chips-avoid"></div>
+      <div class="collapse-section" id="cs-interests">
+        <div class="collapse-header" onclick="toggleSection('cs-interests')">Interests <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <div class="chip-section-label">Science &amp; Technology</div>
+          <div class="chip-group" id="chips-interests-tech"></div>
+          <div class="chip-section-label">Business &amp; Society</div>
+          <div class="chip-group" id="chips-interests-biz"></div>
+          <div class="chip-section-label">Creative &amp; Culture</div>
+          <div class="chip-group" id="chips-interests-creative"></div>
+          <div class="tag-box" id="tags-interests" onclick="this.querySelector('.tag-input').focus()">
+            <input class="tag-input" type="text" placeholder="Add custom interest…" onkeydown="handleTagInput(event,'interests')">
+          </div>
+        </div>
+      </div>
 
-      <label>Tell us more about you <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
-      <textarea class="convo-textarea" id="convo-input" placeholder="Tell me a bit more about yourself! What sort of person are you, is there anything extra you can add to help me discover career options for you?"></textarea>
+      <div class="collapse-section" id="cs-priorities">
+        <div class="collapse-header" onclick="toggleSection('cs-priorities')">Priorities <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <div class="chip-section-label">Compensation</div>
+          <div class="chip-group" id="chips-priorities-comp"></div>
+          <div class="chip-section-label">Career Growth</div>
+          <div class="chip-group" id="chips-priorities-career"></div>
+          <div class="chip-section-label">Work Life</div>
+          <div class="chip-group" id="chips-priorities-work"></div>
+          <div class="chip-section-label">Mission</div>
+          <div class="chip-group" id="chips-priorities-mission"></div>
+          <div class="tag-box" id="tags-priorities" onclick="this.querySelector('.tag-input').focus()">
+            <input class="tag-input" type="text" placeholder="Add custom priority…" onkeydown="handleTagInput(event,'priorities')">
+          </div>
+        </div>
+      </div>
 
-      <div id="gen-error" class="error-msg"></div>
+      <div class="collapse-section" id="cs-avoid">
+        <div class="collapse-header" onclick="toggleSection('cs-avoid')">Sectors to Avoid <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <div class="chip-group" id="chips-avoid"></div>
+        </div>
+      </div>
 
-      <button class="btn btn-primary" id="gen-btn" onclick="generateTree()">
+      <div class="collapse-section" id="cs-about">
+        <div class="collapse-header" onclick="toggleSection('cs-about')">Tell us more <span class="collapse-arrow">›</span></div>
+        <div class="collapse-body">
+          <textarea class="convo-textarea" id="convo-input" placeholder="Tell me a bit more about yourself! What sort of person are you, is there anything extra you can add to help me discover career options for you?"></textarea>
+        </div>
+      </div>
+
+      <div id="gen-error" class="error-msg" style="margin-top:10px"></div>
+
+      <button class="btn btn-primary" id="gen-btn" onclick="generateTree()" style="margin-top:10px">
         ▶ Generate Career Tree
       </button>
 
@@ -811,10 +853,10 @@
       <svg id="tree-svg"></svg>
 
       <div class="legend" id="legend">
-        <div class="legend-item"><div class="ldot" style="background:#0969da"></div>Degree (root)</div>
-        <div class="legend-item"><div class="ldot" style="background:#8250df"></div>Domain</div>
-        <div class="legend-item"><div class="ldot" style="background:#1a7f37"></div>Role</div>
-        <div class="legend-item"><div class="ldot" style="background:#bc4c00"></div>Specialisation</div>
+        <div class="legend-item"><div class="ldot" style="background:#0969da"></div><span id="leg-root">You</span></div>
+        <div class="legend-item"><div class="ldot" style="background:#8250df"></div><span id="leg-domain">Domain</span></div>
+        <div class="legend-item"><div class="ldot" style="background:#1a7f37"></div><span id="leg-role">Role</span></div>
+        <div class="legend-item"><div class="ldot" style="background:#bc4c00"></div><span id="leg-spec">Specialisation</span></div>
       </div>
     </div>
   </div>
@@ -1148,66 +1190,150 @@ function extractJSON(text) {
 }
 
 // ─── Prompts ──────────────────────────────────────────────────────────────────
+function stageInstructions(stage, degree) {
+  const d = degree || 'their chosen field';
+  switch (stage) {
+    case 'GCSE':
+      return `TREE STRUCTURE — this student is at GCSE level. Build a 4-level tree:
+- Root: YOU
+- Level 1 (type "domain"): 3–4 A-Level subject groupings that suit their interests (e.g. "Sciences & Maths", "Humanities", "Creative Arts", "Business & Economics")
+- Level 2 (type "role"): 2–3 specific A-Level subjects per grouping (e.g. "Biology", "Chemistry", "Physics")
+- Level 3 (type "specialisation"): 1–2 university degree options those subjects lead to (e.g. "Medicine", "Biomedical Science")
+Tailor every subject and degree suggestion to their stated interests and skills.`;
+
+    case 'A-Level':
+      return `TREE STRUCTURE — this student is at A-Level. Build a 4-level tree:
+- Root: YOU
+- Level 1 (type "domain"): 3–4 broad university degree areas that suit their interests (e.g. "Engineering", "Natural Sciences", "Business")
+- Level 2 (type "role"): 2–3 specific degree courses per area (e.g. "Mechanical Engineering", "Computer Science")
+- Level 3 (type "specialisation"): 1–2 career destinations per degree (e.g. "Automotive Engineer", "Software Developer")
+Tailor every suggestion to their stated interests and skills.`;
+
+    case '1st Year':
+    case '2nd Year':
+    case '3rd Year':
+      return `TREE STRUCTURE — this student is in their ${stage} of ${d}. Build a tree with two main branches:
+Branch A — Direct career paths (3–4 domains):
+- Level 1 (type "domain"): 3 career field domains relevant to their degree and interests
+- Level 2 (type "role"): 2–3 specific job roles per field
+- Level 3 (type "specialisation"): 1–2 specialisations or example roles
+Branch B — Further study:
+- Level 1 (type "domain"): one node labelled "Further Study"
+- Level 2 (type "role"): 2–3 relevant postgrad options (MSc, MBA, PhD)
+- Level 3 (type "specialisation"): 1–2 career outcomes from each postgrad route
+Tailor every branch to their specific degree, skills, and interests.`;
+
+    case 'Postgrad':
+      return `TREE STRUCTURE — this person has a postgraduate background. Build a 4-level tree:
+- Root: YOU
+- Level 1 (type "domain"): 3–4 senior career domains suited to postgrad expertise
+- Level 2 (type "role"): 2–3 specific senior or specialist roles per domain
+- Level 3 (type "specialisation"): 1–2 leadership paths or niche specialisations
+Tailor to their postgrad degree and priorities.`;
+
+    case 'PhD':
+      return `TREE STRUCTURE — this person is doing or has completed a PhD. Build a tree with two branches:
+Branch A — Research & Academia:
+- Level 1 (type "domain"): "Research & Academia" domain
+- Level 2 (type "role"): 2–3 academic career paths (Postdoc, Lecturer, Research Scientist)
+- Level 3 (type "specialisation"): specific research niches
+Branch B — Industry & beyond:
+- Level 1 (type "domain"): 3 industry domains where PhD expertise is highly valued
+- Level 2 (type "role"): 2–3 roles per domain
+- Level 3 (type "specialisation"): niche specialisations
+Tailor entirely to their research area and interests.`;
+
+    case 'Working':
+      return `TREE STRUCTURE — this person is already working and exploring options. Build a tree with two branches:
+Branch A — Advance in current field:
+- Level 1 (type "domain"): "Career Progression" domain based on ${d}
+- Level 2 (type "role"): 2–3 senior or leadership roles
+- Level 3 (type "specialisation"): specialist or executive paths
+Branch B — Career pivots:
+- Level 1 (type "domain"): 2–3 adjacent domains they could realistically transition into
+- Level 2 (type "role"): 2–3 transition roles per domain
+- Level 3 (type "specialisation"): entry/bridging paths
+Tailor pivots to their transferable skills and interests.`;
+
+    default:
+      return `TREE STRUCTURE — Build a 4-level tree:
+- Root: YOU
+- Level 1 (type "domain"): 3–4 broad career domains relevant to ${d} and their interests
+- Level 2 (type "role"): 2–3 specific job roles per domain
+- Level 3 (type "specialisation"): 1–2 specialisations
+Tailor every branch to their specific skills, interests, and priorities.`;
+  }
+}
+
 function treePrompt(p) {
-  let prompt = `You are a career advisor. Generate a career path tree for this user.
+  let prompt = `You are a career advisor helping someone plan their future.
 
-Degree/Field: ${p.degree}
-Skills: ${p.skills || 'not specified'}
-Interests: ${p.interests || 'not specified'}
-Priorities: ${p.priorities || 'not specified'}`;
+User Profile:
+- Current stage: ${p.stage || 'university'}
+- Degree / intended degree: ${p.degree}
+- Skills: ${p.skills || 'not specified'}
+- Interests: ${p.interests || 'not specified'}
+- Priorities: ${p.priorities || 'not specified'}`;
 
-  if (p.stage)        prompt += `\nStage in life: ${p.stage}`;
-  if (p.avoidSectors) prompt += `\nSectors to AVOID — do not include these in the tree: ${p.avoidSectors}`;
+  if (p.avoidSectors) prompt += `\n- Sectors to AVOID: ${p.avoidSectors}`;
+  if (cvText)         prompt += `\n\nCV / Resume excerpt:\n${cvText}`;
+  if (p.aboutMe)      prompt += `\n\nMore about this person:\n${p.aboutMe}`;
 
-  if (cvText) {
-    prompt += `\n\nCV / Resume excerpt:\n${cvText}`;
-  } else if (cvFilename) {
-    prompt += `\n\nCV uploaded: ${cvFilename}`;
-  }
-
-  const urls = getGithubUrls();
-  if (urls.length) {
-    prompt += `\n\nProjects / Portfolio links:\n${urls.join('\n')}`;
-  }
-
-  if (p.aboutMe) {
-    prompt += `\n\nMore about this person:\n${p.aboutMe}`;
-  }
-
-  prompt += `
+  prompt += `\n\n${stageInstructions(p.stage, p.degree)}
 
 Return ONLY a JSON object — no markdown, no explanation:
-{"nodes":[{"id":"snake_case_id","label":"Display Name","type":"root|domain","description":"one sentence"}],"edges":[{"source":"parent_id","target":"child_id"}]}
+{"nodes":[{"id":"snake_case_id","label":"Display Name","type":"root|domain|role|specialisation","description":"one sentence"}],"edges":[{"source":"parent_id","target":"child_id"}]}
 
 Rules:
-- Exactly 1 root node (type "root") representing the degree/field
-- 3-4 domain nodes (type "domain") as top-level career areas
-- Do NOT generate role or specialisation nodes — the user will expand domains interactively
+- The root node MUST be: id="you", label="YOU", type="root", description="Your personalised career path"
 - All IDs must be unique snake_case strings
-- Tailor domains to the user's skills and interests — include some unexpected paths
+- Tailor every node to the user's specific profile
 - Return ONLY the JSON, nothing else`;
   return prompt;
 }
 
-function detailPrompt(node, profile) {
-  let prompt = `You are a career advisor. Provide details for this career role.
+function isEarlyStageNode(node, profile) {
+  // GCSE domain/role = A-level groups/subjects; A-Level domain/role = degree areas/courses
+  const earlyStages = ['GCSE', 'A-Level'];
+  return earlyStages.includes(profile?.stage) && (node.type === 'domain' || node.type === 'role');
+}
 
-Role: ${node.label} (${node.type})
+function detailPrompt(node, profile) {
+  const early = isEarlyStageNode(node, profile);
+
+  const nodeKind = early
+    ? (profile.stage === 'GCSE'
+        ? (node.type === 'domain' ? 'A-Level subject grouping' : 'A-Level subject')
+        : (node.type === 'domain' ? 'university degree area' : 'specific degree course'))
+    : 'career role or field';
+
+  let prompt = `You are a career advisor. Provide details for this ${nodeKind}.
+
+Item: ${node.label}
 User background:
+  Stage: ${profile?.stage || 'university'}
   Degree: ${profile.degree}
   Skills: ${profile.skills || 'not specified'}
   Interests: ${profile.interests || 'not specified'}
   Priorities: ${profile.priorities || 'not specified'}`;
 
   if (profile.cv) prompt += `\n\nCV excerpt:\n${profile.cv}`;
-  if (profile.urls?.length) prompt += `\n\nProjects: ${profile.urls.join(', ')}`;
 
-  prompt += `
+  if (early) {
+    prompt += `
+
+Return ONLY a JSON object with these exact fields:
+{"description":"2-3 sentences explaining what this ${nodeKind} involves","what_you_study":"2-3 sentences on what you actually learn or study","entry_requirements":"typical entry requirements or grades needed","leads_to":"what paths or opportunities this opens up","how_this_fits_you":"2-3 sentences explaining specifically why this suits THIS user, referencing their interests or skills"}
+
+Return ONLY the JSON, nothing else.`;
+  } else {
+    prompt += `
 
 Return ONLY a JSON object with these exact fields:
 {"description":"2-3 sentences about this role","salary_range":"typical salary range e.g. £28k–£55k entry–senior / $35k–$70k — give realistic figures for UK and US markets","how_this_fits_you":"2-3 sentences explaining specifically why this role suits THIS user, directly referencing their stated interests, priorities, or skills — be concrete, not generic","responsibilities":["task 1","task 2","task 3","task 4"],"skills":["skill 1","skill 2","skill 3","skill 4"],"progression":"1-2 sentences on typical career progression","employers":["employer 1","employer 2","employer 3"]}
 
 Return ONLY the JSON, nothing else.`;
+  }
   return prompt;
 }
 
@@ -1286,6 +1412,7 @@ async function generateTree() {
     userProfile = { ...profile, cv: cvText || '', urls: getGithubUrls() };
 
     renderTree(data);
+    updateLegend(profile.stage);
     document.getElementById('empty-state').style.display = 'none';
     document.getElementById('legend').classList.add('show');
     document.getElementById('chat-fab').classList.add('show');
@@ -1303,7 +1430,8 @@ async function generateTree() {
 
 // ─── D3 rendering ─────────────────────────────────────────────────────────────
 const COLORS = { root: '#0969da', domain: '#8250df', role: '#1a7f37', specialisation: '#bc4c00' };
-const RADII  = { root: 20, domain: 15, role: 11, specialisation: 8 };
+const NODE_W = { root: 180, domain: 160, role: 150, specialisation: 140 };
+const NODE_H = { root: 44,  domain: 40,  role: 36,  specialisation: 32  };
 
 function toHierarchy(nodes, edges) {
   const targets = new Set(edges.map(e => e.target));
@@ -1320,6 +1448,27 @@ function toHierarchy(nodes, edges) {
   return build(root.id);
 }
 
+function updateLegend(stage) {
+  const labels = {
+    'GCSE':   ['You', 'Subject Group', 'A-Level Subject', 'Degree Option'],
+    'A-Level':['You', 'Degree Area',   'Degree Course',   'Career Destination'],
+  };
+  const l = labels[stage] || ['You', 'Domain', 'Role', 'Specialisation'];
+  document.getElementById('leg-root').textContent   = l[0];
+  document.getElementById('leg-domain').textContent = l[1];
+  document.getElementById('leg-role').textContent   = l[2];
+  document.getElementById('leg-spec').textContent   = l[3];
+}
+
+function boxLink(d) {
+  const sw = (NODE_W[d.source.data.type] ?? 140) / 2;
+  const tw = (NODE_W[d.target.data.type] ?? 140) / 2;
+  const sx = d.source.y + sw, sy = d.source.x;
+  const tx = d.target.y - tw, ty = d.target.x;
+  const mx = (sx + tx) / 2;
+  return `M${sx},${sy} C${mx},${sy} ${mx},${ty} ${tx},${ty}`;
+}
+
 function renderTree(data) {
   const svg = d3.select('#tree-svg');
   svg.selectAll('*').remove();
@@ -1328,11 +1477,11 @@ function renderTree(data) {
   const H = document.getElementById('tree-container').clientHeight;
 
   const hier = d3.hierarchy(toHierarchy(data.nodes, data.edges));
-  // Top-down layout: x = horizontal spread, y = vertical depth
-  const tW = Math.max(W - 40, hier.leaves().length * 120);
-  const tH = Math.max(H - 80, hier.height * 120);
+  // Left-to-right: x = vertical spread, y = horizontal depth
+  const tH = Math.max(H - 40, hier.leaves().length * 80);
+  const tW = Math.max(W - 120, hier.height * 230);
 
-  d3.tree().size([tW, tH])(hier);
+  d3.tree().size([tH, tW])(hier);
 
   const g = svg.append('g');
 
@@ -1340,43 +1489,41 @@ function renderTree(data) {
   const zoom = d3.zoom().scaleExtent([0.25, 2.5])
     .on('zoom', e => g.attr('transform', e.transform));
   svg.call(zoom);
-  svg.call(zoom.transform, d3.zoomIdentity.translate((W - tW) / 2, 30));
+  svg.call(zoom.transform, d3.zoomIdentity.translate(50, (H - tH) / 2 + 20));
 
-  // Links (vertical: x = horizontal, y = vertical)
+  // Links: connect right edge of parent box to left edge of child box
   g.selectAll('.link')
     .data(hier.links())
     .join('path')
     .attr('class', 'link')
-    .attr('d', d3.linkVertical().x(d => d.x).y(d => d.y));
+    .attr('d', boxLink);
 
-  // Nodes
+  // Nodes: left-to-right uses d.y for horizontal, d.x for vertical
   const node = g.selectAll('.node')
     .data(hier.descendants())
     .join('g')
     .attr('class', 'node')
-    .attr('transform', d => `translate(${d.x},${d.y})`)
+    .attr('transform', d => `translate(${d.y},${d.x})`)
     .on('click', (_, d) => selectNode(d.data));
 
-  node.append('circle')
-    .attr('r', d => RADII[d.data.type] ?? 10)
-    .attr('fill', d => COLORS[d.data.type] ?? '#999')
-    .attr('stroke', d => d3.color(COLORS[d.data.type] ?? '#999').darker(0.6));
+  // Box
+  node.append('rect')
+    .attr('width',  d => NODE_W[d.data.type] ?? 140)
+    .attr('height', d => NODE_H[d.data.type] ?? 34)
+    .attr('x', d => -(NODE_W[d.data.type] ?? 140) / 2)
+    .attr('y', d => -(NODE_H[d.data.type] ?? 34) / 2)
+    .attr('rx', 6)
+    .attr('fill',   d => COLORS[d.data.type] ?? '#999')
+    .attr('stroke', d => d3.color(COLORS[d.data.type] ?? '#999').darker(0.4));
 
-  // Labels below nodes, centred
+  // Label centred inside box
   node.append('text')
     .attr('text-anchor', 'middle')
-    .attr('dy', d => (RADII[d.data.type] ?? 10) + 14)
+    .attr('dominant-baseline', 'middle')
     .text(d => d.data.label)
-    .attr('stroke', 'white')
-    .attr('stroke-width', 3)
     .attr('fill', 'white')
-    .attr('paint-order', 'stroke');
-
-  node.append('text')
-    .attr('text-anchor', 'middle')
-    .attr('dy', d => (RADII[d.data.type] ?? 10) + 14)
-    .text(d => d.data.label)
-    .attr('fill', '#24292f');
+    .attr('font-size', d => d.data.type === 'root' ? '13px' : '11px')
+    .attr('font-weight', d => d.data.type === 'root' ? '600' : '400');
 }
 
 // ─── Node detail ──────────────────────────────────────────────────────────────
@@ -1480,6 +1627,11 @@ function renderDetail(container, d) {
 
   container.innerHTML = [
     d.description                ? sec('About',              `<p>${d.description}</p>`) : '',
+    // Early-stage fields (GCSE/A-Level subjects & degrees)
+    d.what_you_study             ? sec('What You Study',     `<p>${d.what_you_study}</p>`) : '',
+    d.entry_requirements         ? sec('Entry Requirements', `<p>${d.entry_requirements}</p>`) : '',
+    d.leads_to                   ? sec('Where It Leads',     `<p>${d.leads_to}</p>`) : '',
+    // Career fields
     d.salary_range               ? sec('Salary Range',       `<p class="salary-range">💰 ${d.salary_range}</p>`) : '',
     d.how_this_fits_you          ? sec('How this fits you',  `<p class="fits-you">${d.how_this_fits_you}</p>`) : '',
     d.responsibilities?.length   ? sec('Responsibilities',    li(d.responsibilities))    : '',
@@ -1719,6 +1871,10 @@ function showErr(id, msg) { const e = document.getElementById(id); e.textContent
 function hideErr(id) { document.getElementById(id).classList.remove('show'); }
 
 // ─── Resizable panels ─────────────────────────────────────────────────────────
+function toggleSection(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+
 function makeResizable(handle, target, direction) {
   handle.addEventListener('mousedown', e => {
     e.preventDefault();
