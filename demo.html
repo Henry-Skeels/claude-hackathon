@@ -64,7 +64,7 @@
 
   /* ── Sidebar ── */
   .sidebar {
-    width: 260px;
+    width: 340px;
     background: var(--surface);
     border-right: 1px solid var(--border);
     display: flex;
@@ -526,6 +526,106 @@
   }
 
   .modal-footer .btn { width: auto; margin-top: 0; }
+
+  /* ── CV upload zone ── */
+  .upload-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: 6px;
+    padding: 10px 8px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    background: var(--bg);
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--primary);
+    background: #ddf4ff30;
+    color: var(--primary);
+  }
+  .upload-zone.has-file { border-color: #1a7f37; color: #116329; background: #dafbe180; }
+
+  /* ── URL rows ── */
+  .url-row { display: flex; gap: 4px; margin-bottom: 4px; }
+  .url-row input { flex: 1; font-size: 11px; padding: 5px 8px; }
+  .url-row .rm-btn {
+    padding: 5px 7px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    cursor: pointer;
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1;
+    font-family: inherit;
+  }
+  .url-row .rm-btn:hover { background: #fff8f8; border-color: #ffcdd2; color: #b71c1c; }
+  .add-url-btn { font-size: 11px; padding: 4px 8px; margin-top: 2px; width: 100%; }
+
+  /* ── Chip selector ── */
+  .chip-section-label {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin: 7px 0 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .chip-group { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip {
+    font-size: 11px;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--bg);
+    cursor: pointer;
+    color: var(--text-muted);
+    transition: all 0.12s;
+    user-select: none;
+    line-height: 1.4;
+  }
+  .chip:hover { border-color: var(--primary); color: var(--primary); background: #ddf4ff40; }
+  .chip.selected { background: var(--primary); border-color: var(--primary); color: white; }
+
+  /* ── Tag input ── */
+  .tag-box {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 5px 7px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    min-height: 32px;
+    margin-top: 5px;
+    cursor: text;
+  }
+  .tag-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(9,105,218,0.15); background: white; }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #eef2ff;
+    color: #4f46e5;
+    border: 1px solid #c7d2fe;
+    border-radius: 20px;
+    padding: 1px 8px;
+    font-size: 11px;
+  }
+  .tag .tag-rm { cursor: pointer; font-size: 10px; opacity: 0.6; line-height: 1; padding: 0 1px; }
+  .tag .tag-rm:hover { opacity: 1; }
+  .tag-input {
+    border: none !important;
+    background: transparent !important;
+    outline: none !important;
+    box-shadow: none !important;
+    font-size: 11px;
+    flex: 1;
+    min-width: 80px;
+    padding: 1px 2px !important;
+    width: auto;
+  }
 </style>
 </head>
 <body>
@@ -546,11 +646,43 @@
       <label>Degree / Field of Study</label>
       <input type="text" id="degree" placeholder="e.g. Computer Science" />
 
+      <label>CV / Resume <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
+      <div class="upload-zone" id="cv-zone"
+        onclick="document.getElementById('cv-file').click()"
+        ondragover="event.preventDefault();this.classList.add('drag-over')"
+        ondragleave="this.classList.remove('drag-over')"
+        ondrop="event.preventDefault();this.classList.remove('drag-over');handleCvDrop(event)">
+        <input type="file" id="cv-file" accept=".txt,.md,.csv,.pdf,.doc,.docx" style="display:none" onchange="handleCvUpload(this.files[0])">
+        <span id="cv-status">📄 Click to upload or drag &amp; drop</span>
+      </div>
+
+      <label>GitHub / Project URLs <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
+      <div id="url-rows"></div>
+      <button class="btn btn-ghost add-url-btn" type="button" onclick="addUrlRow()">+ Add URL</button>
+
       <label>Skills</label>
-      <textarea id="skills" placeholder="e.g. Python, data analysis, communication"></textarea>
+      <div class="chip-section-label">Technical</div>
+      <div class="chip-group" id="chips-skills-tech"></div>
+      <div class="chip-section-label">Data &amp; ML</div>
+      <div class="chip-group" id="chips-skills-ml"></div>
+      <div class="chip-section-label">Engineering &amp; Design</div>
+      <div class="chip-group" id="chips-skills-eng"></div>
+      <div class="chip-section-label">Business &amp; Soft Skills</div>
+      <div class="chip-group" id="chips-skills-biz"></div>
+      <div class="tag-box" id="tags-skills" onclick="this.querySelector('.tag-input').focus()">
+        <input class="tag-input" type="text" placeholder="Add custom skill…" onkeydown="handleTagInput(event,'skills')">
+      </div>
 
       <label>Interests</label>
-      <textarea id="interests" placeholder="e.g. AI, healthcare, sustainability"></textarea>
+      <div class="chip-section-label">Science &amp; Technology</div>
+      <div class="chip-group" id="chips-interests-tech"></div>
+      <div class="chip-section-label">Business &amp; Society</div>
+      <div class="chip-group" id="chips-interests-biz"></div>
+      <div class="chip-section-label">Creative &amp; Culture</div>
+      <div class="chip-group" id="chips-interests-creative"></div>
+      <div class="tag-box" id="tags-interests" onclick="this.querySelector('.tag-input').focus()">
+        <input class="tag-input" type="text" placeholder="Add custom interest…" onkeydown="handleTagInput(event,'interests')">
+      </div>
 
       <label>Priorities <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
       <input type="text" id="priorities" placeholder="e.g. remote work, high impact, salary" />
@@ -693,6 +825,22 @@ let selectedNode = null;
 let chatHistory = [];
 let chatOpen = false;
 let activeTab = 'ollama';
+let cvText = '';
+let cvFilename = '';
+let urlCount = 0;
+
+const SKILL_CHIPS = {
+  'chips-skills-tech': ['Python','JavaScript','TypeScript','SQL','Java','R','C++','Go','Swift','Rust'],
+  'chips-skills-ml':   ['Machine Learning','Data Analysis','Statistics','Deep Learning','NLP','Computer Vision'],
+  'chips-skills-eng':  ['CAD','MATLAB','Robotics','Embedded Systems','3D Printing','Systems Design'],
+  'chips-skills-biz':  ['Excel','Financial Modelling','Project Management','Leadership','Communication','Research'],
+};
+
+const INTEREST_CHIPS = {
+  'chips-interests-tech':    ['AI / ML','Cybersecurity','Robotics','Biotech','Space Tech','Climate Tech','Blockchain','Game Dev'],
+  'chips-interests-biz':     ['Entrepreneurship','Finance','Consulting','Marketing','Policy','Education','Healthcare','Non-profit'],
+  'chips-interests-creative':['UX Design','Writing','Film & Media','Music','Visual Art','Architecture'],
+};
 
 // ─── Presets ─────────────────────────────────────────────────────────────────
 const PRESETS = [
@@ -726,9 +874,15 @@ function initPresets() {
     btn.innerHTML = `<span class="pname">${preset.name}</span><span class="pdesc">${preset.desc}</span>`;
     btn.onclick = () => {
       document.getElementById('degree').value = preset.p.degree;
-      document.getElementById('skills').value = preset.p.skills;
-      document.getElementById('interests').value = preset.p.interests;
       document.getElementById('priorities').value = preset.p.priorities;
+      // Clear chips
+      document.querySelectorAll('.chip.selected').forEach(c => c.classList.remove('selected'));
+      // Clear tags
+      ['skills','interests'].forEach(ns => {
+        document.getElementById(`tags-${ns}`).querySelectorAll('.tag').forEach(t => t.remove());
+      });
+      applyChipsAndTags('skills', preset.p.skills);
+      applyChipsAndTags('interests', preset.p.interests);
     };
     grid.appendChild(btn);
   });
@@ -831,12 +985,25 @@ function extractJSON(text) {
 
 // ─── Prompts ──────────────────────────────────────────────────────────────────
 function treePrompt(p) {
-  return `You are a career advisor. Generate a career path tree for this user.
+  let prompt = `You are a career advisor. Generate a career path tree for this user.
 
 Degree/Field: ${p.degree}
-Skills: ${p.skills}
-Interests: ${p.interests}
-Priorities: ${p.priorities || 'not specified'}
+Skills: ${p.skills || 'not specified'}
+Interests: ${p.interests || 'not specified'}
+Priorities: ${p.priorities || 'not specified'}`;
+
+  if (cvText) {
+    prompt += `\n\nCV / Resume excerpt:\n${cvText}`;
+  } else if (cvFilename) {
+    prompt += `\n\nCV uploaded: ${cvFilename}`;
+  }
+
+  const urls = getGithubUrls();
+  if (urls.length) {
+    prompt += `\n\nProjects / Portfolio links:\n${urls.join('\n')}`;
+  }
+
+  prompt += `
 
 Return ONLY a JSON object — no markdown, no explanation:
 {"nodes":[{"id":"snake_case_id","label":"Display Name","type":"root|domain|role|specialisation","description":"one sentence"}],"edges":[{"source":"parent_id","target":"child_id"}]}
@@ -849,6 +1016,7 @@ Rules:
 - All IDs must be unique snake_case strings
 - Tailor branches to the user's skills and interests
 - Return ONLY the JSON, nothing else`;
+  return prompt;
 }
 
 function detailPrompt(node, profile) {
@@ -884,8 +1052,8 @@ Give concise, practical advice. Do not hallucinate salary numbers. Max 150 words
 async function generateTree() {
   const profile = {
     degree:    document.getElementById('degree').value.trim(),
-    skills:    document.getElementById('skills').value.trim(),
-    interests: document.getElementById('interests').value.trim(),
+    skills:    getSkills(),
+    interests: getInterests(),
     priorities:document.getElementById('priorities').value.trim(),
   };
 
@@ -1091,6 +1259,110 @@ function appendMsg(role, text) {
   return div;
 }
 
+// ─── Chip + Tag helpers ───────────────────────────────────────────────────────
+function initChips() {
+  Object.entries({ ...SKILL_CHIPS, ...INTEREST_CHIPS }).forEach(([groupId, labels]) => {
+    const container = document.getElementById(groupId);
+    if (!container) return;
+    labels.forEach(label => {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = label;
+      chip.dataset.value = label;
+      chip.onclick = () => chip.classList.toggle('selected');
+      container.appendChild(chip);
+    });
+  });
+}
+
+function getChipValues(prefix) {
+  return Array.from(document.querySelectorAll(`[id^="chips-${prefix}-"] .chip.selected`))
+    .map(c => c.dataset.value);
+}
+
+function getTagValues(ns) {
+  return Array.from(document.querySelectorAll(`#tags-${ns} .tag`))
+    .map(t => t.dataset.value).filter(Boolean);
+}
+
+function getSkills()    { return [...getChipValues('skills'),    ...getTagValues('skills')].join(', '); }
+function getInterests() { return [...getChipValues('interests'), ...getTagValues('interests')].join(', '); }
+
+function handleTagInput(event, ns) {
+  if (event.key === 'Enter' || event.key === ',') {
+    event.preventDefault();
+    const input = event.target;
+    const val = input.value.replace(',', '').trim();
+    if (val) { addTag(ns, val); input.value = ''; }
+  } else if (event.key === 'Backspace' && !event.target.value) {
+    const box = document.getElementById(`tags-${ns}`);
+    const lastTag = box.querySelector('.tag:last-of-type');
+    if (lastTag) lastTag.remove();
+  }
+}
+
+function addTag(ns, value) {
+  const box = document.getElementById(`tags-${ns}`);
+  const input = box.querySelector('.tag-input');
+  const tag = document.createElement('span');
+  tag.className = 'tag';
+  tag.dataset.value = value;
+  tag.innerHTML = `${value} <span class="tag-rm" onclick="this.parentElement.remove()">✕</span>`;
+  box.insertBefore(tag, input);
+}
+
+function applyChipsAndTags(ns, csvString) {
+  (csvString || '').split(',').map(s => s.trim()).filter(Boolean).forEach(val => {
+    const chip = Array.from(document.querySelectorAll(`[id^="chips-${ns}-"] .chip`))
+      .find(c => c.dataset.value.toLowerCase() === val.toLowerCase());
+    if (chip) chip.classList.add('selected');
+    else addTag(ns, val);
+  });
+}
+
+// ─── CV upload ────────────────────────────────────────────────────────────────
+function handleCvUpload(file) {
+  if (!file) return;
+  cvFilename = file.name;
+  const zone   = document.getElementById('cv-zone');
+  const status = document.getElementById('cv-status');
+  const isText = /\.(txt|md|csv|json)$/i.test(file.name);
+  if (isText) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      cvText = e.target.result.slice(0, 3000);
+      zone.classList.add('has-file');
+      status.textContent = `✓ ${file.name} (${Math.round(file.size / 1024)}KB)`;
+    };
+    reader.readAsText(file);
+  } else {
+    cvText = '';
+    zone.classList.add('has-file');
+    status.textContent = `✓ ${file.name} (${Math.round(file.size / 1024)}KB)`;
+  }
+}
+
+function handleCvDrop(event) {
+  const file = event.dataTransfer.files[0];
+  if (file) handleCvUpload(file);
+}
+
+// ─── GitHub URL rows ──────────────────────────────────────────────────────────
+function addUrlRow(value) {
+  const id  = `url-${++urlCount}`;
+  const row = document.createElement('div');
+  row.className = 'url-row';
+  row.id = id;
+  row.innerHTML = `<input type="url" placeholder="https://github.com/username/repo" value="${value || ''}" />` +
+    `<button class="rm-btn" type="button" onclick="document.getElementById('${id}').remove()">✕</button>`;
+  document.getElementById('url-rows').appendChild(row);
+}
+
+function getGithubUrls() {
+  return Array.from(document.querySelectorAll('#url-rows .url-row input'))
+    .map(i => i.value.trim()).filter(Boolean);
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function setLoading(show, text) {
   document.getElementById('loading').classList.toggle('show', show);
@@ -1103,6 +1375,8 @@ function hideErr(id) { document.getElementById(id).classList.remove('show'); }
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
 initPresets();
+initChips();
+addUrlRow();
 updateStatus();
 
 // Auto-open settings on first load so user picks a provider
