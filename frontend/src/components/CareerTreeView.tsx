@@ -35,21 +35,13 @@ const NODE_CONFIG: Record<
   specialisation: { width: 160, height: 40, bg: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", fontSize: 12, fontWeight: 400 },
 };
 
-const FONT_SIZE: Record<NodeType, number> = {
-  root: 16,
-  domain: 14,
-  role: 13,
-  specialisation: 12,
-};
-
 const CHAR_WIDTH_RATIO = 0.6;
 const H_PADDING = 32;
 
 function estimateNodeWidth(label: string, type: NodeType): number {
-  const fontSize = FONT_SIZE[type] ?? 13;
-  const minFromDim = NODE_DIMENSIONS[type].width;
-  const estimated = Math.ceil(label.length * fontSize * CHAR_WIDTH_RATIO) + H_PADDING;
-  return Math.max(minFromDim, estimated);
+  const cfg = NODE_CONFIG[type] ?? NODE_CONFIG.role;
+  const estimated = Math.ceil(label.length * cfg.fontSize * CHAR_WIDTH_RATIO) + H_PADDING;
+  return Math.max(cfg.width, estimated);
 }
 
 /* ── Dagre layout helper ──────────────────────────────────────────────────── */
@@ -67,9 +59,9 @@ function layoutTree(tree: CareerTree): { nodes: Node[]; edges: Edge[] } {
 
   // Register nodes with their type-specific dimensions
   for (const n of tree.nodes) {
-    const dim = NODE_DIMENSIONS[n.type] ?? NODE_DIMENSIONS.role;
+    const cfg = NODE_CONFIG[n.type] ?? NODE_CONFIG.role;
     const width = estimateNodeWidth(n.label, n.type);
-    g.setNode(n.id, { width, height: dim.height });
+    g.setNode(n.id, { width, height: cfg.height });
   }
 
   // Register edges
@@ -82,20 +74,35 @@ function layoutTree(tree: CareerTree): { nodes: Node[]; edges: Edge[] } {
   // Build React Flow nodes with dagre-computed positions and inline styles
   const nodes: Node[] = tree.nodes.map((n) => {
     const pos = g.node(n.id);
-    const dim = NODE_DIMENSIONS[n.type] ?? NODE_DIMENSIONS.role;
+    const cfg = NODE_CONFIG[n.type] ?? NODE_CONFIG.role;
     const width = estimateNodeWidth(n.label, n.type);
     return {
       id: n.id,
       data: { label: n.label },
       position: {
         x: pos.x - width / 2,
-        y: pos.y - dim.height / 2,
+        y: pos.y - cfg.height / 2,
       },
       className: `career-node career-node--${n.type}`,
       style: {
         width,
-        height: dim.height,
-        minWidth: dim.width,
+        height: cfg.height,
+        minWidth: cfg.width,
+        backgroundColor: cfg.bg,
+        color: cfg.color,
+        border: cfg.border,
+        fontSize: cfg.fontSize,
+        fontWeight: cfg.fontWeight,
+        borderRadius: 8,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        textAlign: "center" as const,
+        padding: "6px 12px",
+        cursor: "pointer",
+        overflow: "hidden",
+        wordBreak: "break-word" as const,
+        lineHeight: 1.2,
       },
     };
   });
