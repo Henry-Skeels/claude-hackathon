@@ -273,6 +273,11 @@
   .type-role         { background: #dafbe1; color: #116329; }
   .type-specialisation { background: #fff1e5; color: #953800; }
 
+  .skill-item { background: #f8fafc; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; border-left: 3px solid #2563eb; }
+  .skill-name { font-weight: 600; font-size: 13px; color: #1a2233; margin-bottom: 3px; }
+  .skill-why  { font-size: 12px; color: #4a5568; margin-bottom: 4px; }
+  .skill-how  { font-size: 12px; color: #2563eb; font-style: italic; }
+
   .profile-card { padding: 4px 2px; }
   .profile-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
   .profile-card-name { font-size: 15px; font-weight: 700; color: #1a2233; }
@@ -733,7 +738,7 @@
 
 <!-- Header -->
 <header>
-  <h1>🌳 Career Path Explorer <span class="badge">DEMO</span></h1>
+  <h1>🌳 Pathfinder - Find your Future <span class="badge">DEMO</span></h1>
   <button class="btn btn-ghost" onclick="openSettings()">⚙ Settings</button>
 </header>
 
@@ -968,6 +973,17 @@
   </div>
 </div>
 
+<!-- Skills to Develop modal -->
+<div class="overlay" id="skills-overlay" onclick="if(event.target===this)closeSkillsModal()">
+  <div class="modal" style="width:480px;max-height:80vh;overflow-y:auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <h2 id="skills-modal-title" style="margin:0;font-size:15px">Skills to Develop</h2>
+      <button class="btn btn-ghost" onclick="closeSkillsModal()" style="padding:3px 7px;font-size:11px">✕</button>
+    </div>
+    <div id="skills-modal-body"></div>
+  </div>
+</div>
+
 <script>
 // ─── State ───────────────────────────────────────────────────────────────────
 const cfg = {
@@ -981,6 +997,7 @@ let userProfile = null;
 let selectedNode = null;
 let expandedNodes = new Set();
 const nodeDetailCache = {};
+const skillsCache = {};
 let chatHistory = [];
 let chatOpen = false;
 let activeTab = 'ollama';
@@ -1392,7 +1409,7 @@ Return ONLY a JSON object — no markdown, no explanation:
 
 Rules:
 - The root node MUST be: id="you", label="YOU", type="root", description="Your personalised career path"
-- All other nodes must have type "domain"
+- Generate EXACTLY 5 domain nodes (type "domain"), each connected to YOU
 - All IDs must be unique snake_case strings
 - Tailor every node to the user's specific profile
 - Return ONLY the JSON, nothing else`;
@@ -1539,6 +1556,133 @@ async function expandMoreNodes(node) {
   }
 }
 
+// ─── YOU node domain expansion ────────────────────────────────────────────────
+function expandYouPrompt(existingDomains, profile) {
+  const existingList = existingDomains.map(n => `- ${n.label} (id: ${n.id})`).join('\n') || '(none)';
+  return `You are a career advisor. Generate additional career domain options for this person.
+
+User profile:
+  Stage: ${profile?.stage || 'university'}
+  Degree: ${profile.degree}
+  Skills: ${profile.skills || 'not specified'}
+  Interests: ${profile.interests || 'not specified'}
+  Priorities: ${profile.priorities || 'not specified'}
+
+Already shown career domains (DO NOT repeat these):
+${existingList}
+
+Generate EXACTLY 3 more career domain nodes (type: "domain") that are different from the ones above.
+Return ONLY a JSON object — no markdown, no explanation:
+{"nodes":[{"id":"domain_id","label":"Display Name","type":"domain","description":"one sentence"}],"edges":[{"source":"you","target":"domain_id"}]}
+
+Rules:
+- Generate EXACTLY 3 domain nodes of type "domain"
+- ALL edges must have source equal to "you"
+- Do NOT repeat any already listed domains
+- Tailor to the user's interests and profile
+- Return ONLY the JSON, nothing else`;
+}
+
+async function expandYouNode() {
+  const youMoreBtn = document.getElementById('you-more-btn');
+  if (youMoreBtn) {
+    youMoreBtn.disabled = true;
+    youMoreBtn.textContent = 'Generating…';
+  }
+  try {
+    const existingDomains = treeData.edges
+      .filter(e => e.source === 'you')
+      .map(e => treeData.nodes.find(n => n.id === e.target))
+      .filter(Boolean);
+    const raw = await callAI([{ role: 'user', content: expandYouPrompt(existingDomains, userProfile) }]);
+    const data = extractJSON(raw);
+    if (Array.isArray(data.nodes) && Array.isArray(data.edges)) {
+      treeData.nodes.push(...data.nodes);
+      treeData.edges.push(...data.edges);
+      renderTree(treeData);
+      selectNode(selectedNode);
+    }
+  } catch (err) {
+    console.error('Expand YOU failed:', err);
+    if (youMoreBtn) {
+      youMoreBtn.disabled = false;
+      youMoreBtn.textContent = 'Retry';
+    }
+  }
+}
+
+// ─── Skills modal ─────────────────────────────────────────────────────────────
+function skillsPrompt(node, profile) {
+  const early = isEarlyStageNode(node, profile);
+  const context = early
+    ? `${node.label} (${node.type === 'domain' ? 'subject grouping' : 'subject/course'})`
+    : `${node.label} (career role)`;
+  return `You are a career coach. Given a person's profile and a target career path, identify the skills they should develop.
+
+Target: ${context}
+User profile:
+  Stage: ${profile?.stage || 'university'}
+  Degree: ${profile.degree}
+  Current skills: ${profile.skills || 'not specified'}
+  Interests: ${profile.interests || 'not specified'}
+  Priorities: ${profile.priorities || 'not specified'}
+
+Return ONLY a JSON object:
+{"skills_to_build":[{"skill":"Skill Name","why":"why this person specifically needs this","how":"1-2 sentence concrete recommendation"}],"quick_wins":["actionable step 1","actionable step 2","actionable step 3"],"suggested_resources":["resource or course 1","resource 2","resource 3"]}
+
+Rules:
+- 3-5 skills in skills_to_build; tailor gap analysis to their CURRENT skills — do not list things they already have
+- quick_wins: 3 small, concrete actions they can take now
+- suggested_resources: specific courses, books, platforms, or communities
+- Return ONLY the JSON, nothing else`;
+}
+
+function renderSkillsModal(container, data) {
+  const li = arr => arr.map(i => `<li>${i}</li>`).join('');
+  container.innerHTML = `
+    <div class="dsec">
+      <h4>Skills to Build</h4>
+      ${(data.skills_to_build || []).map(s => `
+        <div class="skill-item">
+          <div class="skill-name">${s.skill}</div>
+          <div class="skill-why">${s.why}</div>
+          <div class="skill-how">→ ${s.how}</div>
+        </div>`).join('')}
+    </div>
+    ${data.quick_wins?.length ? `<div class="dsec"><h4>Quick Wins</h4><ul>${li(data.quick_wins)}</ul></div>` : ''}
+    ${data.suggested_resources?.length ? `<div class="dsec"><h4>Suggested Resources</h4><ul>${li(data.suggested_resources)}</ul></div>` : ''}
+  `;
+}
+
+async function openSkillsModal() {
+  const node = selectedNode;
+  if (!node) return;
+  document.getElementById('skills-modal-title').textContent = `Skills to Develop — ${node.label}`;
+  const body = document.getElementById('skills-modal-body');
+  body.innerHTML = '<div class="mini-spinner"><div class="spinner" style="width:14px;height:14px;border-width:2px"></div>Analysing your skill gaps…</div>';
+  document.getElementById('skills-overlay').classList.add('show');
+
+  if (skillsCache[node.id]) {
+    renderSkillsModal(body, skillsCache[node.id]);
+    return;
+  }
+  try {
+    const raw = await retryWithBackoff(
+      () => callAI([{ role: 'user', content: skillsPrompt(node, userProfile) }]),
+      'Analysing skills…'
+    );
+    const data = extractJSON(raw);
+    skillsCache[node.id] = data;
+    renderSkillsModal(body, data);
+  } catch (err) {
+    body.innerHTML = `<p style="color:#b71c1c;font-size:12px">Failed: ${err.message}</p>`;
+  }
+}
+
+function closeSkillsModal() {
+  document.getElementById('skills-overlay').classList.remove('show');
+}
+
 function chatMessages(profile, node, history, userMsg) {
   const system = `You are a career advisor helping a student explore career paths.
 User profile: Degree in ${profile?.degree ?? 'unknown'}, skills: ${profile?.skills ?? 'unknown'}, interests: ${profile?.interests ?? 'unknown'}${profile?.priorities ? ', priorities: ' + profile.priorities : ''}.${profile?.cv ? '\nCV on file.' : ''}
@@ -1589,6 +1733,7 @@ async function generateTree() {
     treeData = data;
     expandedNodes = new Set();
     for (const k in nodeDetailCache) delete nodeDetailCache[k];
+    for (const k in skillsCache) delete skillsCache[k];
     userProfile = { ...profile, cv: cvText || '', urls: getGithubUrls() };
 
     renderTree(data);
@@ -1762,10 +1907,42 @@ function selectNode(data) {
     panel.appendChild(btn);
   }
 
-  if (data.type === 'root' || data.type === 'specialisation') {
+  if (data.type === 'specialisation') {
     btn.style.display = 'none';
     const mb = document.getElementById('more-btn');
     if (mb) mb.style.display = 'none';
+    const ymb = document.getElementById('you-more-btn');
+    if (ymb) ymb.style.display = 'none';
+  } else if (data.type === 'root') {
+    btn.style.display = 'none';
+    const mb = document.getElementById('more-btn');
+    if (mb) mb.style.display = 'none';
+
+    const domainCount = treeData.edges.filter(e => e.source === data.id).length;
+    let youMoreBtn = document.getElementById('you-more-btn');
+    if (!youMoreBtn) {
+      youMoreBtn = document.createElement('button');
+      youMoreBtn.id = 'you-more-btn';
+      youMoreBtn.style.cssText = 'width:100%;margin-top:12px;padding:8px 14px;border:none;border-radius:6px;font-size:13px;font-weight:600;transition:all 0.2s;';
+      panel.appendChild(youMoreBtn);
+    }
+    if (domainCount >= 20) {
+      youMoreBtn.style.display = 'block';
+      youMoreBtn.textContent = 'Max domains reached (20)';
+      youMoreBtn.disabled = true;
+      youMoreBtn.style.background = '#f5f5f5';
+      youMoreBtn.style.color = '#999';
+      youMoreBtn.style.cursor = 'default';
+      youMoreBtn.onclick = null;
+    } else {
+      youMoreBtn.style.display = 'block';
+      youMoreBtn.textContent = `Explore More Domains (${domainCount}/20)`;
+      youMoreBtn.disabled = false;
+      youMoreBtn.style.background = '#f0f4ff';
+      youMoreBtn.style.color = '#2563eb';
+      youMoreBtn.style.cursor = 'pointer';
+      youMoreBtn.onclick = () => expandYouNode();
+    }
   } else if (expandedNodes.has(data.id)) {
     btn.style.display = 'block';
     btn.textContent = 'Explored ✓';
@@ -1774,6 +1951,8 @@ function selectNode(data) {
     btn.style.color = '#116329';
     btn.style.cursor = 'default';
     btn.onclick = null;
+    const ymb = document.getElementById('you-more-btn');
+    if (ymb) ymb.style.display = 'none';
 
     const childCount = treeData.edges.filter(e => e.source === data.id).length;
     let moreBtn = document.getElementById('more-btn');
@@ -1810,6 +1989,8 @@ function selectNode(data) {
     btn.onclick = () => expandNode(data);
     const mb = document.getElementById('more-btn');
     if (mb) mb.style.display = 'none';
+    const ymb = document.getElementById('you-more-btn');
+    if (ymb) ymb.style.display = 'none';
   }
 }
 
@@ -1878,6 +2059,7 @@ function renderDetail(container, d) {
     d.skills?.length             ? sec('Key Skills',          li(d.skills))              : '',
     d.progression                ? sec('Career Progression',  `<p>${d.progression}</p>`) : '',
     d.employers?.length          ? sec('Example Employers',   li(d.employers))           : '',
+    '<div style="margin-top:16px"><button class="btn btn-primary" style="width:100%;font-size:13px" onclick="openSkillsModal()">🎯 Skills to Develop</button></div>',
   ].join('');
 }
 
