@@ -167,6 +167,8 @@
   }
 
   .preset-btn:hover { border-color: var(--primary); background: #ddf4ff40; }
+  .preset-btn.active { border-color: var(--primary); background: #ddf4ff; color: var(--primary); }
+  .preset-btn.active .pdesc { color: var(--primary); opacity: 0.75; }
   .preset-btn .pname { font-size: 12px; font-weight: 500; display: block; }
   .preset-btn .pdesc { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
 
@@ -822,9 +824,14 @@
 
       <div id="gen-error" class="error-msg" style="margin-top:10px"></div>
 
-      <button class="btn btn-primary" id="gen-btn" onclick="generateTree()" style="margin-top:10px">
-        ▶ Generate Career Tree
-      </button>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn btn-primary" id="gen-btn" onclick="generateTree()" style="flex:1">
+          ▶ Generate Career Tree
+        </button>
+        <button class="btn btn-ghost" onclick="resetProfile()" title="Clear all fields" style="flex-shrink:0;padding:0 12px">
+          ↺ Reset
+        </button>
+      </div>
 
       <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
         <div class="section-title" style="margin-bottom:8px">Quick Presets</div>
@@ -1053,6 +1060,8 @@ function initPresets() {
     btn.className = 'preset-btn';
     btn.innerHTML = `<span class="pname">${preset.name}</span><span class="pdesc">${preset.desc}</span>`;
     btn.onclick = () => {
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
       document.getElementById('degree').value = preset.p.degree;
       // Clear all chips
       document.querySelectorAll('.chip.selected').forEach(c => c.classList.remove('selected'));
@@ -1871,6 +1880,23 @@ function setLoading(show, text) {
 function setS(text) { document.getElementById('s-status').textContent = text; }
 function showErr(id, msg) { const e = document.getElementById(id); e.textContent = msg; e.classList.add('show'); }
 function hideErr(id) { document.getElementById(id).classList.remove('show'); }
+
+// ─── Reset profile ────────────────────────────────────────────────────────────
+function resetProfile() {
+  document.getElementById('degree').value = '';
+  document.querySelectorAll('.chip.selected').forEach(c => c.classList.remove('selected'));
+  ['skills', 'interests', 'priorities'].forEach(ns => {
+    document.getElementById(`tags-${ns}`)?.querySelectorAll('.tag').forEach(t => t.remove());
+  });
+  document.getElementById('convo-input').value = '';
+  cvText = '';
+  cvFilename = '';
+  document.getElementById('cv-file').value = '';
+  document.getElementById('cv-status').textContent = '📄 Click to upload or drag & drop';
+  document.getElementById('cv-zone').classList.remove('has-file');
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  hideErr('gen-error');
+}
 
 // ─── Resizable panels ─────────────────────────────────────────────────────────
 function toggleSection(id) {
