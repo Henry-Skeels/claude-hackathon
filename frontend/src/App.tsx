@@ -19,6 +19,7 @@ function App() {
   const [skillGapLoading, setSkillGapLoading] = useState(false);
   const [expandingNodeId, setExpandingNodeId] = useState<string | null>(null);
   const [expandedNodeIds, setExpandedNodeIds] = useState<Set<string>>(new Set());
+  const [expandingMoreNodeId, setExpandingMoreNodeId] = useState<string | null>(null);
 
   const handleProfileSubmit = async (p: UserProfile) => {
     setProfile(p);
@@ -59,6 +60,34 @@ function App() {
       console.error("Failed to expand node:", err);
     } finally {
       setExpandingNodeId(null);
+    }
+  };
+
+  const handleExpandMoreNode = async (nodeId: string) => {
+    if (!profile || !tree) return;
+    const node = tree.nodes.find((n: import("./types").CareerNode) => n.id === nodeId);
+    if (!node) return;
+    setExpandingMoreNodeId(nodeId);
+    const existingChildIds = tree.edges
+      .filter((e: import("./types").CareerEdge) => e.source === nodeId)
+      .map((e: import("./types").CareerEdge) => e.target);
+    try {
+      const res = await expandNode({
+        node_id: node.id,
+        node_label: node.label,
+        node_type: node.type,
+        profile,
+        existing_child_ids: existingChildIds,
+      });
+      setTree((prev: CareerTree | null) =>
+        prev
+          ? { nodes: [...prev.nodes, ...res.nodes], edges: [...prev.edges, ...res.edges] }
+          : prev
+      );
+    } catch (err) {
+      console.error("Failed to expand more:", err);
+    } finally {
+      setExpandingMoreNodeId(null);
     }
   };
 

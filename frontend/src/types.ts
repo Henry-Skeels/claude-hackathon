@@ -106,6 +106,7 @@ export interface ExpandNodeRequest {
   node_label: string;
   node_type: NodeType;
   profile: UserProfile;
+  existing_child_ids?: string[];
 }
 
 export interface ExpandNodeResponse {

@@ -1100,7 +1100,7 @@ async function callClaude(messages) {
       'anthropic-version': '2023-06-01',
       'anthropic-dangerous-direct-browser-access': 'true',
     },
-    body: JSON.stringify({ model: cfg.claude.model, max_tokens: 4096, messages }),
+    body: JSON.stringify({ model: cfg.claude.model, max_tokens: 1024, messages }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -1108,6 +1108,8 @@ async function callClaude(messages) {
     e.status = res.status;
     throw e;
   }
+  const data = await res.json();
+  return data.content?.[0]?.text ?? '';
 }
 
 async function retryWithBackoff(fn, label) {
@@ -1226,11 +1228,66 @@ Return ONLY a JSON object — no markdown, no explanation:
 {"nodes":[{"id":"${node.id}__child_id","label":"Display Name","type":"${childType}","description":"one sentence"}],"edges":[{"source":"${node.id}","target":"${node.id}__child_id"}]}
 
 Rules:
-- Generate 3-5 child nodes of type "${childType}"
+- Generate EXACTLY 4 child nodes of type "${childType}"
 - ALL child node IDs must start with "${node.id}__" (e.g. "${node.id}__example_role")
 - ALL edges must have source equal to "${node.id}"
 - Tailor branches to the user's skills and interests
 - Return ONLY the JSON, nothing else`;
+}
+
+function expandMoreNodePrompt(node, existingChildren, profile) {
+  const childType = node.type === 'domain' ? 'role' : 'specialisation';
+  const existingList = existingChildren.map(n => `- ${n.label} (id: ${n.id})`).join('\n') || '(none)';
+  return `You are a career advisor. Generate additional career branches for a node that already has some.
+
+Parent node: ${node.label} (type: ${node.type}, id: ${node.id})
+User background:
+  Degree: ${profile.degree}
+  Skills: ${profile.skills || 'not specified'}
+  Interests: ${profile.interests || 'not specified'}
+  Priorities: ${profile.priorities || 'not specified'}
+
+Already generated children (DO NOT repeat these):
+${existingList}
+
+Generate EXACTLY 3 ADDITIONAL child nodes of type "${childType}" that are distinct from the ones above.
+Return ONLY a JSON object — no markdown, no explanation:
+{"nodes":[{"id":"${node.id}__new_id","label":"Display Name","type":"${childType}","description":"one sentence"}],"edges":[{"source":"${node.id}","target":"${node.id}__new_id"}]}
+
+Rules:
+- ALL child node IDs must start with "${node.id}__"
+- ALL edges must have source equal to "${node.id}"
+- Do NOT repeat any already listed children
+- Tailor branches to the user's skills and interests
+- Return ONLY the JSON, nothing else`;
+}
+
+async function expandMoreNodes(node) {
+  const moreBtn = document.getElementById('more-btn');
+  if (moreBtn) {
+    moreBtn.disabled = true;
+    moreBtn.textContent = 'Generating…';
+  }
+  try {
+    const existingChildren = treeData.edges
+      .filter(e => e.source === node.id)
+      .map(e => treeData.nodes.find(n => n.id === e.target))
+      .filter(Boolean);
+    const raw = await callAI([{ role: 'user', content: expandMoreNodePrompt(node, existingChildren, userProfile) }]);
+    const data = extractJSON(raw);
+    if (Array.isArray(data.nodes) && Array.isArray(data.edges)) {
+      treeData.nodes.push(...data.nodes);
+      treeData.edges.push(...data.edges);
+      renderTree(treeData);
+      selectNode(node);
+    }
+  } catch (err) {
+    console.error('Expand more failed:', err);
+    if (moreBtn) {
+      moreBtn.disabled = false;
+      moreBtn.textContent = 'Retry';
+    }
+  }
 }
 
 function chatMessages(profile, node, history, userMsg) {
@@ -1405,8 +1462,10 @@ function selectNode(data) {
     panel.appendChild(btn);
   }
 
-  if (data.type === 'root') {
+  if (data.type === 'root' || data.type === 'specialisation') {
     btn.style.display = 'none';
+    const mb = document.getElementById('more-btn');
+    if (mb) mb.style.display = 'none';
   } else if (expandedNodes.has(data.id)) {
     btn.style.display = 'block';
     btn.textContent = 'Explored ✓';
@@ -1415,6 +1474,32 @@ function selectNode(data) {
     btn.style.color = '#116329';
     btn.style.cursor = 'default';
     btn.onclick = null;
+
+    const childCount = treeData.edges.filter(e => e.source === data.id).length;
+    let moreBtn = document.getElementById('more-btn');
+    if (!moreBtn) {
+      moreBtn = document.createElement('button');
+      moreBtn.id = 'more-btn';
+      moreBtn.style.cssText = 'width:100%;margin-top:6px;padding:8px 14px;border:none;border-radius:6px;font-size:13px;font-weight:600;transition:all 0.2s;';
+      panel.appendChild(moreBtn);
+    }
+    if (childCount >= 10) {
+      moreBtn.style.display = 'block';
+      moreBtn.textContent = 'Max options reached (10)';
+      moreBtn.disabled = true;
+      moreBtn.style.background = '#f5f5f5';
+      moreBtn.style.color = '#999';
+      moreBtn.style.cursor = 'default';
+      moreBtn.onclick = null;
+    } else {
+      moreBtn.style.display = 'block';
+      moreBtn.textContent = `Generate More Options (${childCount}/10)`;
+      moreBtn.disabled = false;
+      moreBtn.style.background = '#f0f4ff';
+      moreBtn.style.color = '#2563eb';
+      moreBtn.style.cursor = 'pointer';
+      moreBtn.onclick = () => expandMoreNodes(data);
+    }
   } else {
     btn.style.display = 'block';
     btn.textContent = 'Explore Further';
@@ -1423,6 +1508,8 @@ function selectNode(data) {
     btn.style.color = 'white';
     btn.style.cursor = 'pointer';
     btn.onclick = () => expandNode(data);
+    const mb = document.getElementById('more-btn');
+    if (mb) mb.style.display = 'none';
   }
 }
 
