@@ -32,6 +32,23 @@ const NODE_DIMENSIONS: Record<NodeType, { width: number; height: number }> = {
   specialisation: { width: 160, height: 40 },
 };
 
+const FONT_SIZE: Record<NodeType, number> = {
+  root: 16,
+  domain: 14,
+  role: 13,
+  specialisation: 12,
+};
+
+const CHAR_WIDTH_RATIO = 0.6;
+const H_PADDING = 32;
+
+function estimateNodeWidth(label: string, type: NodeType): number {
+  const fontSize = FONT_SIZE[type] ?? 13;
+  const minFromDim = NODE_DIMENSIONS[type].width;
+  const estimated = Math.ceil(label.length * fontSize * CHAR_WIDTH_RATIO) + H_PADDING;
+  return Math.max(minFromDim, estimated);
+}
+
 /* ── Dagre layout helper ──────────────────────────────────────────────────── */
 
 function layoutTree(tree: CareerTree): { nodes: Node[]; edges: Edge[] } {
@@ -48,7 +65,8 @@ function layoutTree(tree: CareerTree): { nodes: Node[]; edges: Edge[] } {
   // Register nodes with their type-specific dimensions
   for (const n of tree.nodes) {
     const dim = NODE_DIMENSIONS[n.type] ?? NODE_DIMENSIONS.role;
-    g.setNode(n.id, { width: dim.width, height: dim.height });
+    const width = estimateNodeWidth(n.label, n.type);
+    g.setNode(n.id, { width, height: dim.height });
   }
 
   // Register edges
@@ -62,17 +80,19 @@ function layoutTree(tree: CareerTree): { nodes: Node[]; edges: Edge[] } {
   const nodes: Node[] = tree.nodes.map((n) => {
     const pos = g.node(n.id);
     const dim = NODE_DIMENSIONS[n.type] ?? NODE_DIMENSIONS.role;
+    const width = estimateNodeWidth(n.label, n.type);
     return {
       id: n.id,
       data: { label: n.label },
       position: {
-        x: pos.x - dim.width / 2,
+        x: pos.x - width / 2,
         y: pos.y - dim.height / 2,
       },
       className: `career-node career-node--${n.type}`,
       style: {
-        width: dim.width,
+        width,
         height: dim.height,
+        minWidth: dim.width,
       },
     };
   });
