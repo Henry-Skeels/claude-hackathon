@@ -933,6 +933,8 @@ const cfg = {
 let treeData = null;
 let userProfile = null;
 let selectedNode = null;
+let expandedNodes = new Set();
+const nodeDetailCache = {};
 let chatHistory = [];
 let chatOpen = false;
 let activeTab = 'ollama';
@@ -1151,37 +1153,65 @@ Priorities: ${p.priorities || 'not specified'}`;
   prompt += `
 
 Return ONLY a JSON object — no markdown, no explanation:
-{"nodes":[{"id":"snake_case_id","label":"Display Name","type":"root|domain|role|specialisation","description":"one sentence"}],"edges":[{"source":"parent_id","target":"child_id"}]}
+{"nodes":[{"id":"snake_case_id","label":"Display Name","type":"root|domain","description":"one sentence"}],"edges":[{"source":"parent_id","target":"child_id"}]}
 
 Rules:
 - Exactly 1 root node (type "root") representing the degree/field
 - 3-4 domain nodes (type "domain") as top-level career areas
-- 2-3 role nodes (type "role") per domain
-- 1-2 specialisation nodes (type "specialisation") per role
+- Do NOT generate role or specialisation nodes — the user will expand domains interactively
 - All IDs must be unique snake_case strings
-- Tailor branches to the user's skills and interests
+- Tailor domains to the user's skills and interests — include some unexpected paths
 - Return ONLY the JSON, nothing else`;
   return prompt;
 }
 
 function detailPrompt(node, profile) {
-  return `You are a career advisor. Provide details for this career role, tailored to this specific user.
+  let prompt = `You are a career advisor. Provide details for this career role.
 
 Role: ${node.label} (${node.type})
-User background: Degree in ${profile.degree}
-Skills: ${profile.skills || 'not specified'}
-Interests: ${profile.interests || 'not specified'}
-Priorities: ${profile.priorities || 'not specified'}${profile.values ? `\nCore values: ${profile.values}` : ''}
+User background:
+  Degree: ${profile.degree}
+  Skills: ${profile.skills || 'not specified'}
+  Interests: ${profile.interests || 'not specified'}
+  Priorities: ${profile.priorities || 'not specified'}`;
+
+  if (profile.cv) prompt += `\n\nCV excerpt:\n${profile.cv}`;
+  if (profile.urls?.length) prompt += `\n\nProjects: ${profile.urls.join(', ')}`;
+
+  prompt += `
 
 Return ONLY a JSON object with these exact fields:
 {"description":"2-3 sentences about this role","salary_range":"typical salary range e.g. £28k–£55k entry–senior / $35k–$70k — give realistic figures for UK and US markets","how_this_fits_you":"2-3 sentences explaining specifically why this role suits THIS user, directly referencing their stated interests, priorities, or skills — be concrete, not generic","responsibilities":["task 1","task 2","task 3","task 4"],"skills":["skill 1","skill 2","skill 3","skill 4"],"progression":"1-2 sentences on typical career progression","employers":["employer 1","employer 2","employer 3"]}
 
 Return ONLY the JSON, nothing else.`;
+  return prompt;
+}
+
+function expandNodePrompt(node, profile) {
+  const childType = node.type === 'domain' ? 'role' : 'specialisation';
+  return `You are a career advisor. Given a career node, generate deeper branches.
+
+Parent node: ${node.label} (type: ${node.type}, id: ${node.id})
+User background:
+  Degree: ${profile.degree}
+  Skills: ${profile.skills || 'not specified'}
+  Interests: ${profile.interests || 'not specified'}
+  Priorities: ${profile.priorities || 'not specified'}
+
+Return ONLY a JSON object — no markdown, no explanation:
+{"nodes":[{"id":"${node.id}__child_id","label":"Display Name","type":"${childType}","description":"one sentence"}],"edges":[{"source":"${node.id}","target":"${node.id}__child_id"}]}
+
+Rules:
+- Generate 3-5 child nodes of type "${childType}"
+- ALL child node IDs must start with "${node.id}__" (e.g. "${node.id}__example_role")
+- ALL edges must have source equal to "${node.id}"
+- Tailor branches to the user's skills and interests
+- Return ONLY the JSON, nothing else`;
 }
 
 function chatMessages(profile, node, history, userMsg) {
   const system = `You are a career advisor helping a student explore career paths.
-User profile: Degree in ${profile?.degree ?? 'unknown'}, skills: ${profile?.skills ?? 'unknown'}, interests: ${profile?.interests ?? 'unknown'}.
+User profile: Degree in ${profile?.degree ?? 'unknown'}, skills: ${profile?.skills ?? 'unknown'}, interests: ${profile?.interests ?? 'unknown'}${profile?.priorities ? ', priorities: ' + profile.priorities : ''}.${profile?.cv ? '\nCV on file.' : ''}
 ${node ? `Currently discussing: ${node.label} (${node.type}) — ${node.description}` : 'No specific role selected.'}
 Give concise, practical advice. Do not hallucinate salary numbers. Max 150 words.`;
 
@@ -1228,7 +1258,9 @@ async function generateTree() {
     }
 
     treeData = data;
-    userProfile = profile;
+    expandedNodes = new Set();
+    for (const k in nodeDetailCache) delete nodeDetailCache[k];
+    userProfile = { ...profile, cv: cvText || '', urls: getGithubUrls() };
 
     renderTree(data);
     document.getElementById('empty-state').style.display = 'none';
@@ -1339,12 +1371,80 @@ function selectNode(data) {
 
   document.getElementById('detail-panel').classList.add('show');
   loadNodeDetail(data, body);
+
+  // Inject or update "Explore Further" button
+  const panel = document.getElementById('detail-panel');
+  let btn = document.getElementById('explore-btn');
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = 'explore-btn';
+    btn.style.cssText = 'width:100%;margin-top:12px;padding:8px 14px;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s';
+    panel.appendChild(btn);
+  }
+
+  if (data.type === 'root') {
+    btn.style.display = 'none';
+  } else if (expandedNodes.has(data.id)) {
+    btn.style.display = 'block';
+    btn.textContent = 'Explored ✓';
+    btn.disabled = true;
+    btn.style.background = '#dafbe1';
+    btn.style.color = '#116329';
+    btn.style.cursor = 'default';
+    btn.onclick = null;
+  } else {
+    btn.style.display = 'block';
+    btn.textContent = 'Explore Further';
+    btn.disabled = false;
+    btn.style.background = '#2563eb';
+    btn.style.color = 'white';
+    btn.style.cursor = 'pointer';
+    btn.onclick = () => expandNode(data);
+  }
+}
+
+async function expandNode(node) {
+  const btn = document.getElementById('explore-btn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Exploring…';
+    btn.style.background = '#eef2ff';
+    btn.style.color = '#6366f1';
+    btn.style.cursor = 'default';
+  }
+
+  try {
+    const raw = await callAI([{ role: 'user', content: expandNodePrompt(node, userProfile) }]);
+    const data = extractJSON(raw);
+    if (Array.isArray(data.nodes) && Array.isArray(data.edges)) {
+      treeData.nodes.push(...data.nodes);
+      treeData.edges.push(...data.edges);
+      expandedNodes.add(node.id);
+      renderTree(treeData);
+      // Re-select the node so button updates to "Explored ✓"
+      selectNode(node);
+    }
+  } catch (err) {
+    console.error('Expand failed:', err);
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Retry Explore';
+      btn.style.background = '#fff5f5';
+      btn.style.color = '#b71c1c';
+      btn.style.cursor = 'pointer';
+    }
+  }
 }
 
 async function loadNodeDetail(node, container) {
+  if (nodeDetailCache[node.id]) {
+    renderDetail(container, nodeDetailCache[node.id]);
+    return;
+  }
   try {
     const raw = await callAI([{ role: 'user', content: detailPrompt(node, userProfile) }]);
     const d = extractJSON(raw);
+    nodeDetailCache[node.id] = d;
     renderDetail(container, d);
   } catch (err) {
     container.innerHTML = `<p style="color:#b71c1c;font-size:12px">Failed: ${err.message}</p>`;

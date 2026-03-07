@@ -4,14 +4,16 @@
  */
 
 import type {
+  ChatRequest,
+  ChatResponse,
+  ExpandNodeRequest,
+  ExpandNodeResponse,
   GenerateTreeRequest,
   GenerateTreeResponse,
   NodeDetailsRequest,
   NodeDetailsResponse,
   SkillGapRequest,
   SkillGapResponse,
-  ChatRequest,
-  ChatResponse,
 } from "./types";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -48,4 +50,8 @@ export function getSkillGap(req: SkillGapRequest) {
 
 export function sendChatMessage(req: ChatRequest) {
   return post<ChatRequest, ChatResponse>("/api/chat", req);
+}
+
+export function expandNode(req: ExpandNodeRequest) {
+  return post<ExpandNodeRequest, ExpandNodeResponse>("/api/expand-node", req);
 }

@@ -21,13 +21,14 @@ Return ONLY valid JSON matching this exact schema:
 
 Rules:
 - Exactly ONE node with type "root" derived from the user's degree/field.
-- At least 3 nodes with type "domain" branching from root.
-- Each domain has 2-4 children of type "role" or "specialisation".
+- 4-6 nodes with type "domain" branching from root.
+- Do NOT generate deeper levels (no "role" or "specialisation" nodes). Only root + domains.
+- The user will expand domains interactively to discover roles and specialisations.
 - All node IDs must be unique snake_case strings.
 - Every non-root node must have exactly one incoming edge.
 - Descriptions should be one clear sentence.
-- Tailor branches to the user's skills and interests — prioritise relevant paths.
-- Include some unexpected/non-obvious career paths to encourage exploration.
+- Tailor domains to the user's skills and interests — prioritise relevant paths.
+- Include some unexpected/non-obvious career domains to encourage exploration.
 - Return ONLY the JSON object, no markdown fences, no extra text.
 """
 
