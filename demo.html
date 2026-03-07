@@ -1134,6 +1134,32 @@ const PRESET_GROUPS = [
         p: { degree: 'Masters or extensive experience', skills: 'executive leadership, strategy, P&L, stakeholder management', interests: 'board roles, consulting, mentoring, social impact', priorities: 'legacy, influence, flexible working' } },
     ]
   },
+  // ─── YOUR CUSTOM PROFILE ──────────────────────────────────────────────────
+  // Edit the values below to match your own profile, then click "My Profile"
+  // in the sidebar to load it instantly.
+  {
+    id: 'pg-custom', group: 'Dev',
+    presets: [
+      { name: 'Henry', desc: 'Engineering student',
+        stage: 'Undergrad', // ← change to: 'GCSE' | 'A-Level' | 'Undergrad' | 'Postgrad' | 'PhD' | 'Working'
+        p: {
+          degree: 'Engineering',                           // ← your degree / subjects
+          skills: 'Python, Machine Learning, MATLAB, Data Science, C++',        // ← comma-separated skills
+          interests: 'AI, Deep learning, Research, Software development',              // ← comma-separated interests
+          priorities: 'high salary, innovation, closely related to engineering',  // ← comma-separated priorities
+        }
+      },
+      { name: 'Mat', desc: 'Engineering student',
+        stage: 'Undergrad', // ← change to: 'GCSE' | 'A-Level' | 'Undergrad' | 'Postgrad' | 'PhD' | 'Working'
+        p: {
+          degree: 'Engineering',                           // ← your degree / subjects
+          skills: 'FPGA, C++, Python, Verilog',        // ← comma-separated skills
+          interests: 'FPGA, Research, Software development, Quant finance',              // ← comma-separated interests
+          priorities: 'high salary, innovation',  // ← comma-separated priorities
+        }
+      },
+    ]
+  },
 ];
 
 function initPresets() {
