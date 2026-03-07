@@ -23,13 +23,16 @@ import Dagre from "@dagrejs/dagre";
 import type { CareerTree, NodeType } from "../types";
 import "./CareerTreeView.css";
 
-/* ── Node dimensions per type ─────────────────────────────────────────────── */
+/* ── Node config per type ─────────────────────────────────────────────────── */
 
-const NODE_DIMENSIONS: Record<NodeType, { width: number; height: number }> = {
-  root: { width: 220, height: 60 },
-  domain: { width: 190, height: 50 },
-  role: { width: 170, height: 44 },
-  specialisation: { width: 160, height: 40 },
+const NODE_CONFIG: Record<
+  NodeType,
+  { width: number; height: number; bg: string; color: string; border: string; fontSize: number; fontWeight: number }
+> = {
+  root: { width: 220, height: 60, bg: "#1e293b", color: "#f8fafc", border: "2px solid #0f172a", fontSize: 16, fontWeight: 700 },
+  domain: { width: 190, height: 50, bg: "#2563eb", color: "#ffffff", border: "2px solid #1d4ed8", fontSize: 14, fontWeight: 600 },
+  role: { width: 170, height: 44, bg: "#ffffff", color: "#1e293b", border: "2px solid #94a3b8", fontSize: 13, fontWeight: 500 },
+  specialisation: { width: 160, height: 40, bg: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", fontSize: 12, fontWeight: 400 },
 };
 
 /* ── Dagre layout helper ──────────────────────────────────────────────────── */
@@ -47,8 +50,8 @@ function layoutTree(tree: CareerTree): { nodes: Node[]; edges: Edge[] } {
 
   // Register nodes with their type-specific dimensions
   for (const n of tree.nodes) {
-    const dim = NODE_DIMENSIONS[n.type] ?? NODE_DIMENSIONS.role;
-    g.setNode(n.id, { width: dim.width, height: dim.height });
+    const cfg = NODE_CONFIG[n.type] ?? NODE_CONFIG.role;
+    g.setNode(n.id, { width: cfg.width, height: cfg.height });
   }
 
   // Register edges
@@ -58,21 +61,33 @@ function layoutTree(tree: CareerTree): { nodes: Node[]; edges: Edge[] } {
 
   Dagre.layout(g);
 
-  // Build React Flow nodes with dagre-computed positions
+  // Build React Flow nodes with dagre-computed positions and inline styles
   const nodes: Node[] = tree.nodes.map((n) => {
     const pos = g.node(n.id);
-    const dim = NODE_DIMENSIONS[n.type] ?? NODE_DIMENSIONS.role;
+    const cfg = NODE_CONFIG[n.type] ?? NODE_CONFIG.role;
     return {
       id: n.id,
       data: { label: n.label },
       position: {
-        x: pos.x - dim.width / 2,
-        y: pos.y - dim.height / 2,
+        x: pos.x - cfg.width / 2,
+        y: pos.y - cfg.height / 2,
       },
       className: `career-node career-node--${n.type}`,
       style: {
-        width: dim.width,
-        height: dim.height,
+        width: cfg.width,
+        height: cfg.height,
+        backgroundColor: cfg.bg,
+        color: cfg.color,
+        border: cfg.border,
+        fontSize: cfg.fontSize,
+        fontWeight: cfg.fontWeight,
+        borderRadius: 8,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        textAlign: "center" as const,
+        padding: "6px 12px",
+        cursor: "pointer",
       },
     };
   });
