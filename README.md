@@ -1,1 +1,3 @@
 # claude-hackathon
+
+Run demo.html file to see website, use your LLM api key before use. input your profile or use a preset and explore...
