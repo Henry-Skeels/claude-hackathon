@@ -110,3 +110,12 @@ Opens at `http://localhost:5173`.
 ├── project.md               # Full specification
 └── ARCHITECTURE.md           # Architecture reference
 ```
+
+![pathfinder1](https://github.com/user-attachments/assets/a5c50a4e-5d4d-47d9-80eb-db8d7d49215d)
+![pathfinder4](https://github.com/user-attachments/assets/6b964431-f275-40f8-9c56-ec2e3b4b400e)
+![pathfinder3](https://github.com/user-attachments/assets/7d4de08f-2c01-4218-b9e9-69686ca61f42)
+![pathfinder2](https://github.com/user-attachments/assets/d195bb4b-5595-49e7-84c3-268ae3a6a88d)
+
+
+
+
